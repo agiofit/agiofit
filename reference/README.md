@@ -1,7 +1,25 @@
-# Reference implementation
+# Agio Fit reference implementation
 
 Deliberately small, dependency-free, and not optimised. Its job is to prove the data model is
 sufficient and to make the shape of a good answer concrete — not to be the best matcher.
+
+Agio Fit is an open data model for a portable, person-owned garment fit profile. The
+specification, the schemas and the examples are at <https://github.com/agiofit/agiofit>, and the
+site is <https://agiofit.org>. The specification is a draft: breaking changes are expected until
+1.0.
+
+## Install
+
+```bash
+pip install agiofit
+python -m agiofit.cli fit-profile.json <garment>.cut-profile.json explained
+```
+
+The two files can come from the builders on the site, which write them in the browser and upload
+nothing, or from the `examples` folder of the repository. What is printed is the Match Report and
+nothing else; `python -m agiofit.cli` with no arguments says how to call it.
+
+## From a clone of the repository
 
 ```bash
 pip install -e ".[dev]"

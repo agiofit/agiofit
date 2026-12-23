@@ -31,4 +31,4 @@ __all__ = [
     "recommend",
     "request_problems",
 ]
-__version__ = "0.2.0"
+__version__ = "0.2.1"

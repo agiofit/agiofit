@@ -89,6 +89,13 @@ python -m agiofit.cli fit-profile.json <garment>.cut-profile.json explained
 **With Python.**
 
 ```bash
+pip install agiofit
+```
+
+That is all comparing two files needs. To run the examples, or to work on the code, install it
+from a clone of the repository instead:
+
+```bash
 cd reference
 pip install -e .
 python -m agiofit.cli ../examples/profile-mature.json ../examples/cut-shirt.json explained

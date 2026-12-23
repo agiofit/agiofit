@@ -436,6 +436,41 @@ def test_the_package_says_the_version_it_implements():
     assert agiofit.__version__.split(".")[:2] == SCHEMA_VERSION.split(".")[:2]
 
 
+def test_the_package_and_the_citation_name_one_release():
+    """A release has one number. The tag, the package on PyPI and the citation all carry it, and
+    the workflow that publishes refuses to upload when they differ. Checked here as well, so that
+    a citation left behind turns the build red before a tag is made rather than after."""
+    declared = re.search(
+        r'^version = "([^"]+)"$',
+        (ROOT / "reference" / "pyproject.toml").read_text(encoding="utf-8"),
+        re.MULTILINE,
+    ).group(1)
+    cff = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+    assert re.search(r"^version: (\S+)$", cff, re.MULTILINE).group(1) == declared
+
+
+def test_the_package_page_says_what_the_citation_says():
+    """PyPI shows the package's own metadata, not CITATION.cff, so the licence, the links and the
+    keywords are said twice and must say the same. The package carries the licence of the code
+    alone, the first of the two the citation lists."""
+    pyproject = (ROOT / "reference" / "pyproject.toml").read_text(encoding="utf-8")
+    cff = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+
+    def packaged(key):
+        return re.search(rf'^{key} = "([^"]+)"$', pyproject, re.MULTILINE).group(1)
+
+    def cited(key):
+        return re.search(rf'^{key}: "?([^"\n]+)"?$', cff, re.MULTILINE).group(1)
+
+    assert packaged("license") == "Apache-2.0" and "  - Apache-2.0\n" in cff
+    assert packaged("Homepage") == cited("url")
+    assert packaged("Source") == cited("repository-code")
+    assert packaged("Citation") == f"https://doi.org/{cited('doi')}"
+    keywords = re.search(r"^keywords = \[([^\]]*)\]$", pyproject, re.MULTILINE).group(1)
+    listed = re.search(r"^keywords:\n((?:  - .+\n)+)", cff, re.MULTILINE).group(1)
+    assert re.findall(r'"([^"]+)"', keywords) == [line[4:] for line in listed.splitlines()]
+
+
 def test_a_document_from_another_version_is_refused(mature, shirt):
     # Under a zero major, a minor bump is free to break: 0.2 moves fields 0.1 had
     # elsewhere. Reading a 0.1 document anyway would mean looking for values where they

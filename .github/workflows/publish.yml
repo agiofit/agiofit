@@ -1,0 +1,139 @@
+name: Publish to PyPI
+
+# Runs when a release is published on GitHub, and on nothing else. The package is built from the
+# tagged commit, checked, and uploaded with PyPI's trusted publishing: no token is stored anywhere,
+# and PyPI records which workflow of which repository uploaded each file.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install (dev extras only, the package itself has zero runtime dependencies)
+        run: pip install -e ".[dev]"
+        working-directory: reference
+      - name: Run tests
+        run: python -m pytest
+        working-directory: reference
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Check that the tag, the package and the citation name one version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python - <<'EOF'
+          import os
+          import pathlib
+          import re
+          import sys
+
+          def declared(path, pattern):
+              text = pathlib.Path(path).read_text(encoding="utf-8")
+              return "v" + re.search(pattern, text, re.MULTILINE).group(1)
+
+          found = {
+              "the tag": os.environ["TAG"],
+              "reference/pyproject.toml": declared(
+                  "reference/pyproject.toml", r'^version = "([^"]+)"$'
+              ),
+              "reference/agiofit/__init__.py": declared(
+                  "reference/agiofit/__init__.py", r'^__version__ = "([^"]+)"$'
+              ),
+              "CITATION.cff": declared("CITATION.cff", r"^version: (\S+)$"),
+          }
+          for where, version in found.items():
+              print(f"{version:>12}  {where}")
+          if len(set(found.values())) != 1:
+              sys.exit("These do not name one version: nothing is built or published.")
+          EOF
+      - name: Carry the licence and the notice into the package
+        # Apache 2.0 asks that both texts go with the code, and the package is built from
+        # reference/ alone. They live once, at the root, and are never edited by hand
+        # (LICENSING.md): the package gets byte-for-byte copies, here and nowhere else.
+        run: cp LICENSE NOTICE reference/
+      - name: Build
+        run: |
+          python -m pip install build twine
+          python -m build reference --outdir dist
+      - name: Check what is about to be published
+        run: |
+          python -m twine check --strict dist/*
+          python - <<'EOF'
+          import pathlib
+          import sys
+          import tarfile
+          import zipfile
+
+          texts = {name: pathlib.Path(name).read_bytes() for name in ("LICENSE", "NOTICE")}
+          problems = []
+          wheel = next(pathlib.Path("dist").glob("*.whl"))
+          with zipfile.ZipFile(wheel) as archive:
+              names = archive.namelist()
+              for name, text in texts.items():
+                  inside = [n for n in names if n.endswith(f".dist-info/licenses/{name}")]
+                  if len(inside) != 1 or archive.read(inside[0]) != text:
+                      problems.append(f"{wheel.name}: {name} missing or not the root's")
+              strays = [n for n in names if not n.startswith(("agiofit/", "agiofit-"))]
+              if strays:
+                  problems.append(f"{wheel.name}: unexpected files {strays}")
+          sdist = next(pathlib.Path("dist").glob("*.tar.gz"))
+          with tarfile.open(sdist) as archive:
+              for name, text in texts.items():
+                  inside = [m for m in archive.getmembers() if m.name.count("/") == 1
+                            and m.name.endswith("/" + name)]
+                  if len(inside) != 1 or archive.extractfile(inside[0]).read() != text:
+                      problems.append(f"{sdist.name}: {name} missing or not the root's")
+          for problem in problems:
+              print(problem)
+          if problems:
+              sys.exit("Nothing is published.")
+          print("LICENSE and NOTICE are in both files, byte for byte.")
+          EOF
+      - name: Install the wheel in a clean environment and run the examples
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/pip" install dist/*.whl
+          cd examples
+          "$RUNNER_TEMP/clean/bin/python" -m agiofit.cli profile-mature.json cut-shirt.json explained > /dev/null
+          "$RUNNER_TEMP/clean/bin/python" -m agiofit.cli profile-mature.json cut-shirt.json \
+              --request match-request.json --authorise=explained > /dev/null
+          test "v$("$RUNNER_TEMP/clean/bin/python" -c 'import agiofit; print(agiofit.__version__)')" = "$TAG"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/agiofit/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - name: Upload to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1

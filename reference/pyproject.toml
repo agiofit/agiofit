@@ -1,10 +1,33 @@
 [project]
 name = "agiofit"
-version = "0.2.0"
+version = "0.2.1"
 description = "Reference implementation of the Agio Fit portable fit profile"
+readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+# The texts are LICENSE and NOTICE at the repository root. The workflow that publishes copies them
+# here before building, and setuptools picks them up by name.
+authors = [{ name = "Antonio Ferraioli" }]
+keywords = ["fashion", "garment-fit", "data-model", "json-schema", "privacy", "portability"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+
+[project.urls]
+Homepage = "https://agiofit.org"
+Source = "https://github.com/agiofit/agiofit"
+Specification = "https://github.com/agiofit/agiofit/tree/main/spec"
+Issues = "https://github.com/agiofit/agiofit/issues"
+Citation = "https://doi.org/10.5281/zenodo.21922898"
 
 [project.optional-dependencies]
 dev = ["pytest>=7", "jsonschema>=4"]
@@ -13,8 +36,12 @@ dev = ["pytest>=7", "jsonschema>=4"]
 agiofit = "agiofit.cli:main"
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+# Named, not discovered: any other folder left in reference/ would otherwise stop the build.
+packages = ["agiofit"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
