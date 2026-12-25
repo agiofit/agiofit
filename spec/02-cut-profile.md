@@ -123,14 +123,16 @@ circumference:
 The garment is laid flat, fastened, and not stretched. Widths are taken perpendicular to the
 centre line.
 
-**`chest_width`.** Across, from armhole seam to armhole seam, about 2 cm below the armhole.
+**`chest_width`.** Across, from one side edge of the garment to the other, about 2 cm below the
+armhole.
 
 **`waist_width`.** On a shirt or a top, across at the narrowest point; where the garment does
 not narrow, halfway between armhole and hem. On trousers and skirts, across the top of the
-waistband, fastened.
+waistband, fastened, with its front and back edges lined up.
 
-**`hip_width`.** On trousers and skirts, across at 20 cm below the waistband. On upper garments,
-across at the hem.
+**`hip_width`.** On trousers and skirts, across at 20 cm below the top of the waistband. On low-rise
+trousers, if that line reaches the crotch, this should be left out: it would no longer cross the
+hips. On upper garments, across at the hem.
 
 **`thigh_width`.** Trousers folded with the legs together, across from the crotch point,
 perpendicular to the leg fold.

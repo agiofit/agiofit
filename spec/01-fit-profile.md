@@ -50,13 +50,16 @@ Each one is the body side of a garment measurement in `02-cut-profile.md`; the d
 the two is the ease.
 
 Stand relaxed, in light underwear or close-fitting clothes, without shoes. A girth goes all the way
-round with the tape level, snug against the body and not pulling it in; breathe normally. A length
-follows the body. The shoulders and the arm need a second person; the rest can be taken alone.
+round with the tape level, snug against the body and not pulling it in; breathe normally, and do
+not hold the stomach in. A length follows the body. The shoulders and the arm need a second person;
+the rest can be taken alone.
 
-**`neck_circumference`.** Around the base of the neck, where the band of a shirt collar sits.
+**`neck_circumference`.** Around the base of the neck, where the band of a shirt collar sits. No
+finger under the tape: the room a collar leaves is ease, and it would be counted twice.
 
-**`shoulder_width`.** Across the back, with the tape resting on it, from the tip of one shoulder to
-the tip of the other: the point where the bone of the shoulder ends and the arm begins.
+**`shoulder_width`.** Across the back, with the tape resting on it and following its curve, from the
+tip of one shoulder to the tip of the other: the point where the bone of the shoulder ends and the
+arm begins.
 
 **`chest_circumference`.** Around the fullest part of the chest, under the arms and across the
 shoulder blades. On a body with breasts this is the fullest part of the bust. The difference
