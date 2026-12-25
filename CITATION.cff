@@ -8,8 +8,8 @@ authors:
     orcid: "https://orcid.org/0009-0009-9344-1975"
 abstract: "An open data model for a portable, person-owned garment fit profile: Fit Profile, Cut Profile, Match Report and Match Request schemas (JSON Schema 2020-12), specification documents, synthetic examples, and a zero-dependency Python reference implementation."
 doi: 10.5281/zenodo.21922898
-version: 0.2.1
-date-released: 2026-12-23
+version: 0.2.2
+date-released: 2026-12-25
 repository-code: "https://github.com/agiofit/agiofit"
 url: "https://agiofit.org"
 license:
