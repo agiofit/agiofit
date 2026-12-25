@@ -84,7 +84,7 @@ body, which keeps nothing, not even a draft. Nothing is uploaded. Comparing the 
 one step that needs Python: with the reference implementation installed as below,
 
 ```bash
-python -m agiofit.cli fit-profile.json <garment>.cut-profile.json explained
+python -m agiofit.cli fit-profile.json shirts.cut-profile.json explained
 ```
 
 **With Python.**
@@ -116,7 +116,8 @@ report = recommend(profile, garment)
 
 print(report.recommended_size, report.confidence)
 for line in report.explanation:
-    print(f"  {line.zone}: {line.assessment} (ease {line.ease_cm:+.1f} cm)")
+    ease = "" if line.ease_cm is None else f" (ease {line.ease_cm:+.1f} cm)"
+    print(f"  {line.zone}: {line.assessment}{ease}")
 ```
 
 ## Repository layout

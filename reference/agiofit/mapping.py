@@ -49,6 +49,13 @@ BODY_KEY_BY_CATEGORY: dict[tuple[str, str], str] = {
     ("jeans", "waist"): "trouser_waist_circumference",
 }
 
+# The girths a fabric that stretches does not widen: a collar is closed by a button, on a band made
+# not to give.
+RIGID_GIRTHS: frozenset[str] = frozenset({"neck"})
+
+# The lengths a hem shortens: too long there is not a reason against a size.
+HEMMED_ZONES: frozenset[str] = frozenset({"inseam"})
+
 _MAPPING_BY_ZONE: dict[str, ZoneMapping] = {m.zone: m for m in ZONE_MAPPINGS}
 
 
@@ -167,6 +174,15 @@ def expected_zones(category: str, garment: dict) -> set[str]:
     named |= critical_zones(category, garment)
     named |= set(garment.get("intended_ease") or {})
     return named & MAPPED_ZONES
+
+
+def has_default_ease(category: str, zone: str) -> bool:
+    """Whether a zone has a default band of its own, or falls back on the generic one.
+
+    The generic band was chosen for no garment in particular, so what is judged on it alone is a
+    guess: it helps to compare sizes, and rules none out.
+    """
+    return (category, zone) in DEFAULT_EASE
 
 
 def default_ease(category: str, zone: str, linear: bool) -> tuple[float, float]:

@@ -2593,6 +2593,423 @@ def test_what_a_category_is_expected_to_publish_is_what_it_can_be_judged_on():
         assert {zone for (cat, zone) in DEFAULT_EASE if cat == category} <= set(zones), category
 
 
+def test_two_garments_that_name_no_brand_are_not_of_one_brand(cold, shirt):
+    """Without measurements only purchases of the garment's own brand say anything about its
+    sizes. With no brand on either side the two missing names were read as one brand, and a 41 of
+    some other maker, "Derived from 1 past None purchase(s)", named a size. What can still speak
+    is a purchase of this very garment, and that needs no brand."""
+    import copy
+
+    nameless = copy.deepcopy(shirt)
+    del nameless["brand"]
+    profile = copy.deepcopy(cold)
+    ref = profile["history"][0]["garment_ref"]
+    del ref["brand"]
+
+    out = recommend(profile, nameless, disclosure_level="explained").to_json()
+    assert out["recommended_size"] is None and out["confidence"] == 0
+    assert any("names no brand" in c for c in out["caveats"])
+    assert "None" not in json.dumps(out)
+    assert recommend(profile, shirt).recommended_size is None
+    assert recommend(cold, nameless).recommended_size is None
+
+    ref["cut_profile_id"] = shirt["cut_profile_id"]
+    for garment in (nameless, shirt):
+        report = recommend(profile, garment, disclosure_level="explained")
+        assert report.recommended_size == "41"
+        assert 0 < report.confidence <= 0.40
+        assert "None" not in json.dumps(report.to_json())
+
+
+def test_two_missing_style_ids_are_not_one_model(cold, shirt):
+    """The same slip, one field over: a purchase with no style_id counted half as much again as
+    one of a known other model, for a garment that has no style_id either."""
+    import copy
+
+    garment = copy.deepcopy(shirt)
+    del garment["style_id"]
+    profile = copy.deepcopy(cold)
+    latest = profile["history"][0]
+    latest["garment_ref"].update(style_id="ANOTHER-MODEL", size_label="42")
+    older = copy.deepcopy(latest)
+    older["occurred_at"] = "2025-05-05T00:00:00Z"
+    older["garment_ref"]["size_label"] = "41"
+    del older["garment_ref"]["style_id"]
+    profile["history"].append(older)
+
+    assert recommend(profile, garment).recommended_size == "42"
+
+
+def test_a_size_already_returned_is_not_guessed_again_without_measurements(cold, shirt):
+    """The exclusion held only where there were measurements to compare. With none, a 41 of this
+    shirt sent back as too small and a 42 sent back as too large answered 42."""
+    import copy
+
+    profile = copy.deepcopy(cold)
+    profile["history"] = [
+        _returned(shirt, "41", "returned_too_small"),
+        _returned(shirt, "42", "returned_too_large"),
+    ]
+    for entry in profile["history"]:
+        entry["garment_ref"].update(brand=shirt["brand"], category=shirt["category"])
+    out = recommend(profile, shirt, disclosure_level="result_only").to_json()
+    assert out["recommended_size"] is None
+    assert any("already been returned" in c for c in out["caveats"])
+
+    # Where a purchase points to a size that did not come back, that one is named, and the
+    # answer says what was left out. The kept 41 of another model points to a returned size.
+    profile["history"] = [_returned(shirt, "41", "returned_too_small"), cold["history"][0]]
+    out = recommend(profile, shirt, disclosure_level="result_only").to_json()
+    assert out["recommended_size"] == "42"
+    assert any("were removed from the candidates: 41." in c for c in out["caveats"])
+
+    # Which sizes came back is history, and stays where the history does.
+    profile["disclosure_defaults"]["never_share"] = ["history"]
+    for level in ("result_only", "explained", "scoped", "full"):
+        out = recommend(profile, shirt, disclosure_level=level).to_json()
+        assert out["recommended_size"] == "42"
+        assert not any("41" in sentence or "returned" in sentence for sentence in _said(out)), level
+
+
+def test_a_size_set_aside_for_a_private_reason_is_not_listed_as_an_alternative(mature, shirt):
+    """Two ways round never_share, both open from explained up. With the history private and every
+    size sent back, the sizes were still listed, scores and all, without the reason. With the
+    chest private, each size of a sweater, whose only critical zone is the chest, came with "Too
+    tight where it cannot be let out.": a judgement of the chest, size by size."""
+    import copy
+
+    sent_back = copy.deepcopy(mature)
+    for size in shirt["sizes"]:
+        sent_back["history"].append(_returned(shirt, size["size_label"]))
+    plain = recommend(sent_back, shirt, disclosure_level="explained").to_json()
+    assert {alt["size_label"] for alt in plain["alternatives"]} == {"39", "40", "41", "42"}
+    assert all("returned" in alt["note"] for alt in plain["alternatives"])
+    sent_back["disclosure_defaults"]["never_share"] = ["history"]
+    for level in ("explained", "scoped", "full"):
+        out = recommend(sent_back, shirt, disclosure_level=level).to_json()
+        assert out["recommended_size"] is None and out["alternatives"] == [], level
+
+    sweater = _as_its_owner_measures_it(
+        shirt, *SHIRT_KEYS[1:], sizes=("39", "40", "41", "42"), category="knitwear"
+    )
+    for chest, named in ((108, True), (125, False)):
+        profile = copy.deepcopy(mature)
+        profile["body"]["measurements"]["chest_circumference"]["value"] = chest
+        profile["disclosure_defaults"]["never_share"] = []
+        plain = recommend(profile, sweater, disclosure_level="explained")
+        assert (plain.recommended_size is not None) == named
+        assert any("cannot be let out" in alt.get("note", "") for alt in plain.alternatives)
+
+        profile["disclosure_defaults"]["never_share"] = ["chest_circumference"]
+        for level in ("result_only", "explained", "scoped", "full"):
+            report = recommend(profile, sweater, disclosure_level=level)
+            out = report.to_json()
+            assert out["recommended_size"] == plain.recommended_size, "the answer is the same"
+            assert not any("cannot be let out" in s or "clearly" in s for s in _said(out)), level
+            # The person still has every size and its reason.
+            assert len(report.alternatives) == len(plain.alternatives)
+
+    # A size that does not fit at a zone the person does share is still told, reason and all.
+    profile = copy.deepcopy(mature)
+    profile["body"]["measurements"]["neck_circumference"]["value"] = 43
+    profile["disclosure_defaults"]["never_share"] = ["chest_circumference"]
+    out = recommend(profile, shirt, disclosure_level="explained").to_json()
+    assert {a["size_label"] for a in out["alternatives"] if "let out" in a.get("note", "")} == {
+        "39", "40", "41",
+    }
+
+
+def test_a_fabric_that_stretches_never_makes_a_garment_too_large(mature, shirt):
+    """Stretch widened every girth, so the shirt that fits Luca in a rigid cloth was roomy at the
+    collar in one with a little stretch, too loose in one with more, and a size smaller in one
+    that stretches a lot. The garment is measured without stretching it: what the fabric gives is
+    room for one that is tighter than it was meant to be, and nothing for one that is not."""
+    import copy
+
+    def in_fabric(garment, fabric):
+        return dict(copy.deepcopy(garment), fabric=fabric)
+
+    fabrics = [{"stretch_class": c} for c in ("none", "low", "medium", "high")]
+    fabrics.append({"stretch_pct": {"horizontal": 30}})
+    rigid = recommend(mature, in_fabric(shirt, fabrics[0]), disclosure_level="scoped")
+    for fabric in fabrics:
+        report = recommend(mature, in_fabric(shirt, fabric), disclosure_level="scoped")
+        assert report.recommended_size == rigid.recommended_size == "41", fabric
+        assert report.explanation == rigid.explanation, "the ease is the one of the garment at rest"
+
+    # On a chest too broad for every size, the more the fabric gives the better the largest does.
+    broad = copy.deepcopy(mature)
+    broad["body"]["measurements"]["chest_circumference"]["value"] = 113
+    chests = [
+        next(
+            line.assessment
+            for line in recommend(broad, in_fabric(shirt, fabric)).explanation
+            if line.zone == "chest"
+        )
+        for fabric in fabrics[:4]
+    ]
+    assert chests[0] == "too_tight" and chests[3] == "snug"
+    assert chests == sorted(chests, key=("too_tight", "snug").index), chests
+
+    # A collar is closed by a button and does not give, whatever the cloth.
+    thick = copy.deepcopy(mature)
+    thick["body"]["measurements"]["neck_circumference"]["value"] = 46
+    assert recommend(thick, in_fabric(shirt, fabrics[4])).recommended_size is None
+
+
+def test_a_size_measured_at_less_is_not_named_over_one_measured_at_more(mature, shirt):
+    """A score is a mean over the zones compared, so a size measured at one easy place scored
+    better than one measured at five. With an XXL measured only at the sleeve beside the four
+    sizes of the shirt, the XXL was the answer. A size that leaves out a critical zone the others
+    publish is no longer a candidate, and the answer says so at every level."""
+    import copy
+
+    broad = copy.deepcopy(mature)
+    for key in ("chest_circumference", "waist_circumference"):
+        broad["body"]["measurements"][key]["value"] += 6
+    without = recommend(broad, shirt)
+    sleeve = copy.deepcopy(shirt)
+    sleeve["sizes"].append(
+        {
+            "size_label": "XXL",
+            "finished_measurements": {"sleeve_length": {"value": 65, "unit": "cm"}},
+        }
+    )
+    for level in ("result_only", "explained", "scoped", "full"):
+        report = recommend(broad, sleeve, disclosure_level=level)
+        assert report.recommended_size == without.recommended_size == "41"
+        # The one left out might have been the better: that is no reason to be surer.
+        assert report.confidence <= without.confidence
+        out = report.to_json()
+        assert any("not candidates: XXL." in c for c in out["caveats"]), level
+        if level != "result_only":
+            (left_out,) = [a for a in out["alternatives"] if a["size_label"] == "XXL"]
+            assert "Not measured" in left_out["note"]
+
+    # The best size with its collar left out is set aside too, and the answer is less sure than
+    # one that could compare it.
+    no_collar = copy.deepcopy(shirt)
+    (best,) = [s for s in no_collar["sizes"] if s["size_label"] == "41"]
+    del best["finished_measurements"]["neck_circumference"]
+    report = recommend(mature, no_collar)
+    assert report.recommended_size != "41"
+    assert report.confidence < recommend(mature, shirt).confidence
+
+    # A critical zone left out by every size, or another zone left out by one, sets none aside.
+    for without_it, key in (("39 40 41 42", "shoulder_width"), ("41", "waist_width")):
+        garment = dict(shirt, sizes=copy.deepcopy(shirt["sizes"]))
+        for size in garment["sizes"]:
+            if size["size_label"] in without_it.split():
+                del size["finished_measurements"][key]
+        report = recommend(mature, garment)
+        assert report.recommended_size is not None, key
+        assert not any("not candidates" in c for c in report.caveats), key
+    assert report.recommended_size == "41"
+
+    # Two sizes that each leave out what the other has cannot be told apart this way.
+    crossed = dict(shirt, sizes=copy.deepcopy(shirt["sizes"][2:]))
+    del crossed["sizes"][0]["finished_measurements"]["neck_circumference"]
+    del crossed["sizes"][1]["finished_measurements"]["shoulder_width"]
+    report = recommend(mature, crossed)
+    assert report.recommended_size and not any("not candidates" in c for c in report.caveats)
+
+
+def test_a_leg_that_is_too_long_is_not_a_reason_against_a_size(mature):
+    """Trousers are sold long and hemmed. A leg nine centimetres too long, on jeans that fitted
+    everywhere else, brought the answer down to 0.40 with "it is the closest size, not one that
+    fits". The explanation still says it; a leg too short, which nobody can lengthen, still
+    counts."""
+    import copy
+
+    def with_leg(cm, **fields):
+        garment = dict(copy.deepcopy(_jeans()), **fields)
+        for size in garment["sizes"]:
+            size["finished_measurements"]["inseam"] = {"value": cm, "unit": "cm"}
+        return garment
+
+    profile = _worn_low(mature)
+    right, long, short = (recommend(profile, with_leg(cm)) for cm in (82, 90, 72))
+    assert long.recommended_size == right.recommended_size
+    assert long.confidence == right.confidence
+    assert "roomy" in {l.assessment for l in long.explanation if l.zone == "inseam"}
+    assert not any("clearly too" in c or "generic range" in c for c in long.caveats)
+    assert short.confidence <= 0.40
+    assert any("clearly too tight or too loose" in c for c in short.caveats)
+
+    # The same where the garment says how long it is meant to be, and the judgement is a full one.
+    band = {"inseam": {"min": -1, "max": 2, "unit": "cm"}}
+    right, long = (recommend(profile, with_leg(cm, intended_ease=band)) for cm in (82, 90))
+    assert "too_loose" in {l.assessment for l in long.explanation if l.zone == "inseam"}
+    assert long.confidence == right.confidence > 0.40
+
+    # Someone who has ruled out anything loose has not ruled out a hem.
+    fitted = copy.deepcopy(profile)
+    fitted["preferences"] = [
+        {"category": "jeans", "zone": "overall", "preference": "regular", "strength": 1.0,
+         "source": "declared"}
+    ]
+    assert recommend(fitted, with_leg(90, intended_ease=band)).recommended_size is not None
+
+
+def test_a_measurement_with_no_confidence_counts_for_its_source(mature, shirt):
+    """A measurement that said nothing about its confidence counted for half, without a word: the
+    same tape measurements were worth less for leaving the field out than for declaring 0.6. Left
+    out, the source alone says how far a measurement is trusted, which is what its weight is."""
+    import copy
+
+    def declaring(confidence):
+        profile = copy.deepcopy(mature)
+        for measurement in profile["body"]["measurements"].values():
+            measurement.pop("confidence", None)
+            if confidence is not None:
+                measurement["confidence"] = confidence
+        return recommend(profile, shirt).confidence
+
+    assert declaring(None) == declaring(1.0) > declaring(0.6) > declaring(0.5)
+
+    # The source still tells: remembered measurements that say nothing more stay behind.
+    remembered = copy.deepcopy(mature)
+    for measurement in remembered["body"]["measurements"].values():
+        measurement["source"] = "self_reported"
+        measurement.pop("confidence", None)
+        measurement.pop("tolerance", None)
+    assert recommend(remembered, shirt).confidence < declaring(None)
+
+
+def test_a_garment_of_the_wrong_shape_teaches_where_it_was_wrong(mature, shirt):
+    """An outcome that carries zone_feedback moves the zones it names (spec/03). One returned as
+    too small did; the same shirt, with the same words about its shoulders, returned for its
+    shape or for another reason, moved nothing. Without those words neither gives a way to push,
+    and a garment that was kept still moves nothing."""
+    import copy
+
+    def shoulders(outcome, feedback=({"zone": "shoulders", "verdict": "too_tight"},)):
+        profile = copy.deepcopy(mature)
+        entry = copy.deepcopy(profile["history"][0])
+        entry.pop("kept_despite", None)
+        entry.update(outcome=outcome, zone_feedback=list(feedback))
+        profile["history"] = [entry]
+        bands = _bands(profile, shirt)
+        return bands["shoulders"], bands["chest"]
+
+    declared = shoulders("kept")
+    taught = shoulders("returned_too_small")
+    assert taught[0][0] > declared[0][0] and taught[1] == declared[1]
+    assert shoulders("returned_wrong_shape") == taught
+    assert shoulders("returned_other") == taught
+    assert shoulders("returned_wrong_shape", ()) == shoulders("returned_other", ()) == declared
+
+
+def _close_at(category, zone, ease, **fields):
+    """One size of a garment that leaves this much ease at one zone of the mature profile, in a
+    rigid fabric, with no ease band declared."""
+    key, body = {
+        "chest": ("chest_width", 100),
+        "waist": ("waist_width", 88),
+        "hip": ("hip_width", 98),
+    }[zone]
+    garment = {
+        "schema_version": "0.2.0",
+        "cut_profile_id": "test-close-fit",
+        "category": category,
+        "measurement_method": "flat_laid",
+        "provenance": {"published_by": "third_party"},
+        "fabric": {"stretch_class": "none"},
+        "production_tolerance": {"value": 1.0, "unit": "cm"},
+        "sizes": [
+            {
+                "size_label": "one",
+                "finished_measurements": {key: {"value": (body + ease) / 2, "unit": "cm"}},
+            }
+        ],
+    }
+    garment.update(fields)
+    return garment
+
+
+def test_a_generic_ease_band_rules_no_size_out(mature):
+    """Where neither the garment nor the category has an ease of its own, a girth is judged on a
+    generic 6 to 20 cm. A skirt with 2 cm at the waist, a T-shirt with 2 at the chest and a pair
+    of jeans with 2 at the hips, all ordinary, got no size at all, "too tight where it cannot be
+    let out". What rests on that band alone is now a doubt: the size is named, no surer than a
+    cold start, and the answer says why. A garment smaller than the body needs no band to be
+    judged."""
+    import copy
+
+    profile = copy.deepcopy(mature)
+    profile["preferences"], profile["history"] = [], []
+    profile["disclosure_defaults"]["never_share"] = []
+    for key, value in (("chest", 100), ("waist", 88), ("hip", 98)):
+        profile["body"]["measurements"][key + "_circumference"] = {
+            "value": value, "unit": "cm", "source": "tape_measured", "tolerance": 1.0,
+            "confidence": 0.9, "observed_at": "2026-09-01T00:00:00Z",
+        }
+
+    for category, zone in (("skirts", "waist"), ("tops", "chest"), ("jeans", "hip")):
+        report = recommend(profile, _close_at(category, zone, 2), disclosure_level="explained")
+        assert report.recommended_size == "one", category
+        assert report.confidence <= 0.40, category
+        assert any("generic range" in c for c in report.caveats), category
+        assert not any("too tight" in c for c in report.caveats), category
+        (line,) = [l for l in report.explanation if l.zone == zone]
+        assert line.assessment == "snug", category
+
+        # Inside the band it is as it was, and sure of more.
+        inside = recommend(profile, _close_at(category, zone, 10))
+        assert inside.confidence > report.confidence
+        assert not any("generic range" in c for c in inside.caveats)
+
+        # Declared, the same two centimetres are the ease the garment was meant to have.
+        band = {zone: {"min": 0, "max": 3, "unit": "cm"}}
+        told = recommend(profile, _close_at(category, zone, 2, intended_ease=band))
+        assert told.recommended_size == "one" and told.confidence > inside.confidence
+
+        # Ten centimetres short of the body, a rigid garment does not close.
+        small = recommend(profile, _close_at(category, zone, -10))
+        assert small.recommended_size is None, category
+        assert any("cannot be let out" in c for c in small.caveats)
+        # Nobody said this one is rigid: it is named only as the closest there is.
+        unsaid = _close_at(category, zone, -10)
+        del unsaid["fabric"]
+        closest = recommend(profile, unsaid)
+        assert closest.recommended_size == "one" and closest.confidence <= 0.40
+        assert any("not one that fits" in c for c in closest.caveats)
+
+    # Too wide for the band is a doubt as well, and the band still tells two sizes apart.
+    wide = recommend(profile, _close_at("tops", "chest", 40), disclosure_level="explained")
+    assert wide.confidence <= 0.40 and any("generic range" in c for c in wide.caveats)
+    assert "too_loose" not in {line.assessment for line in wide.explanation}
+    pair = _close_at("tops", "chest", 0)
+    pair["sizes"].append(dict(_close_at("tops", "chest", 8)["sizes"][0], size_label="two"))
+    assert recommend(profile, pair).recommended_size == "two"
+
+    # The person's own constraint is not a generic one: with it, the same two centimetres are out.
+    held = _constraint(profile, "chest", "relaxed", category="tops")
+    assert recommend(held, _close_at("tops", "chest", 2)).recommended_size is None
+
+
+def test_an_answer_too_unsure_to_name_a_size_lists_the_closest_first(mature, shirt):
+    """Below 0.25 no size is named and the alternatives are the answer, but the best size was
+    left out of them: it was the one that would have been named."""
+    import copy
+
+    vague = copy.deepcopy(mature)
+    vague["history"] = []
+    measurements = vague["body"]["measurements"]
+    vague["body"]["measurements"] = {
+        "arm_length": dict(
+            measurements["arm_length"], source="estimated_from_size_labels", confidence=0.1
+        )
+    }
+    two_sizes = dict(shirt, sizes=shirt["sizes"][1:3])
+    out = recommend(vague, two_sizes, disclosure_level="explained").to_json()
+    assert out["recommended_size"] is None and out["confidence"] < 0.25
+    assert any("Returning alternatives only" in c for c in out["caveats"])
+    assert {alt["size_label"] for alt in out["alternatives"]} == {"40", "41"}
+    scores = [alt["score"] for alt in out["alternatives"]]
+    assert scores == sorted(scores, reverse=True)
+
+
 # --------------------------------------------------------------------------- custody
 # What 04-privacy.md asks of a vault, as far as an implementation that holds nothing can show
 # it: the match is computed here, the profile is left alone, and one report leaves.

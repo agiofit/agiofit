@@ -94,19 +94,32 @@ input: it applies it, and does not show that a person gave it (`00-overview.md`)
 
 Per candidate size, per zone where both sides have data:
 
-    effective_garment = published_measurement
-                        × 2 if flat-laid and the zone is a girth
-                        × (1 + usable_stretch) for girths
-    ease              = effective_garment − body_measurement
-    band              = intended_ease (or a category default)
-                        + preference shift
-                        + learned offset from history
+    garment = published_measurement
+              × 2 if flat-laid and the zone is a girth
+    ease    = garment − body_measurement
+    give    = garment × usable_stretch, for girths other than the collar
+    band    = intended_ease (or a category default)
+              + preference shift
+              + learned offset from history
 
 Ease outside the band is penalised in proportion to the distance, divided by a scale derived from
 the measurement and production tolerances — so a garment with sloppy tolerances is judged more
 loosely, which is the honest outcome. Critical zones carry triple weight, and being too tight in a
 critical zone is penalised more heavily than being too loose, because a shoulder seam cannot be let
 out.
+
+A garment is measured without stretching it (`02-cut-profile.md`), and its ease is taken the same
+way. What the fabric gives is room for a garment tighter than it was meant to be, so it is added to
+the tolerances on the tight side only, and it never makes a garment looser: the same shirt in a
+stretch cloth and in a rigid one is the same size on the person it fits. A collar, closed by a
+button on a band made not to give, takes nothing from the fabric.
+
+A score is a mean over the zones a size was compared on, so a size measured at fewer places could
+score better for it. A size that publishes only some of the critical zones another size of the same
+garment publishes is not a candidate, and `caveats` names it, at every level, because what it
+leaves out is the garment's and not the person's. Where no size publishes a critical zone, every
+zone counts. The size set aside might have been the better one, so beside it the margin between the
+best size and the next adds nothing to the confidence.
 
 Every tolerance is read in the unit of its own measurement, and on the same girth: the tolerance
 of a flat-laid width is doubled with the width. A body measurement that declares none is not taken
@@ -118,9 +131,10 @@ Eight details worth stealing:
 
 - **Learned offsets go where the history says the garment was wrong.** An outcome that carries
   `zone_feedback` moves only the zones it names, each in the direction of its verdict, and a
-  verdict on `overall` covers the zones not named one by one. Only an outcome that does not say
-  where moves every zone, by the scale below. A kept garment moves nothing: it records what was
-  accepted.
+  verdict on `overall` covers the zones not named one by one. That holds whatever the garment was
+  returned for: one of the wrong shape says which way it was wrong only there. Only an outcome
+  that says too small or too large and does not say where moves every zone, by the scale below. A
+  kept garment moves nothing: it records what was accepted.
 - **What was accepted counts for less next time.** When a kept garment lists a zone in
   `kept_despite` and the same entry's `zone_feedback` says which way that zone was off, a later
   miss in that direction, on that zone, in the same category, counts half as much when sizes are
@@ -152,7 +166,13 @@ With no body measurements, the reference implementation falls back to same-brand
 and derives a size from labels and outcomes, capped at 0.40 confidence.
 
 It deliberately refuses to do this across brands. A size label from one brand says close to nothing
-about another's, and pretending otherwise is precisely how size charts earned their reputation.
+about another's, and pretending otherwise is precisely how size charts earned their reputation. A
+garment that names no brand shares it with nothing: two missing brands are not one brand. What can
+still be used is a past purchase of the same Cut Profile, joined by its `cut_profile_id`, whose
+labels are the garment's own.
+
+A size already returned for this very garment is left out here as it is where there are
+measurements. When past purchases point to nothing else, no size is named.
 
 The same ceiling holds when the evidence is the same. A body measurement whose `source` is
 `estimated_from_size_labels` is a size label written down as a measurement, and if it could lift
@@ -187,16 +207,26 @@ judged against a default band, and in proportion when only some were, whatever t
 sizes. A band belongs to the document, so the same missing band costs a garment of four sizes what
 it costs a garment of one, and publishing fewer measurements does not make it cheaper.
 
+Where the category has no default of its own for a zone either, the reference implementation falls
+back on a generic band, chosen for no garment in particular. It helps to tell two sizes apart, and
+it is a guess about how the garment is meant to fit, so it rules nothing out by itself: a skirt with
+2 cm of ease at the waist is an ordinary skirt, and the generic band of a girth starts at 6. A size
+outside such a band is named with no more confidence than a cold start may claim, `caveats` says
+why, and the zone is called snug or roomy, not too tight or too loose. The exception needs no band:
+a garment smaller than the body, beyond the tolerances and what the fabric gives, is too tight, and
+at a critical zone it is ruled out where the garment says how its fabric gives.
+
 The quality of the measurements is judged on the ones this garment uses, critical zones weighing
 three times as much, as they do when a size is chosen: a measurement no garment of this kind reads
-cannot raise or lower the answer. Each counts for its source, the producer's own confidence and
-its precision. A tolerance wider than the usual one for its source lowers that precision in
-proportion, so a tape measurement declared within 3 cm counts like a remembered one within 3, and
-a girth loses 1 cm of precision for every full year since it was taken, while the lengths of an
-adult do not. Age changes how far an answer can be trusted, not the judgement of any zone. The
-reference implementation reads a date as RFC 3339 writes it, and one it reads and cannot read stops
-the answer, with an error naming the field: an age of none would be the most favourable guess, and
-still a guess.
+cannot raise or lower the answer. Each counts for its source, the producer's own confidence and its
+precision. One that declares no `confidence` counts for its source alone, whose weight already says
+how far that kind of measurement is trusted. A tolerance wider than the usual one for its source
+lowers that precision in proportion, so a tape measurement declared within 3 cm counts like a
+remembered one within 3, and a girth loses 1 cm of precision for every full year since it was taken,
+while the lengths of an adult do not. Age changes how far an answer can be trusted, not the
+judgement of any zone. The reference implementation reads a date as RFC 3339 writes it, and one it
+reads and cannot read stops the answer, with an error naming the field: an age of none would be the
+most favourable guess, and still a guess.
 
 The volume of history is judged the same way, zone by zone with critical zones triple, and an
 outcome counts for less on a girth as it ages, as a measurement does. Outcomes of one age keep
@@ -208,7 +238,9 @@ it comes back among the alternatives with the reason, and when every size is, no
 `caveats` says why. A size it does name while judging it too tight or too loose somewhere is named
 as the closest there is, with no more confidence than a cold start may claim, and `caveats` says so
 at every level, without naming the zone. A flaw the person has already kept a garment despite, in
-that direction, counts against neither.
+that direction, counts against neither. Nor does an inseam that is too long, which a hem shortens:
+the explanation says so, and the answer is no less sure. One that is too short counts, since there
+is nothing to let down.
 
 A constraint the person declared, a preference at `strength` 1 with `source` `declared`, is held
 the same way: a size the reference implementation judges too tight where the preference rules out
@@ -219,11 +251,11 @@ history, or with no `strength` written, a preference is a taste, and only moves 
 
 Each of these reasons is kept back from a report when it speaks about a layer the person lists in
 `never_share` (`04-privacy.md`): the sizes are judged against the body, a constraint is a
-preference, and a size already returned is history. The answer stays the same, and the verifier is
-not told why.
+preference, and a size already returned is history. The same holds when it rests only on a
+measurement the person lists there. The answer stays the same, and the verifier is not told why.
 
 With no size named, `confidence` says how sure the producer is of the comparison that led there,
-not of a size, and `caveats` says why, unless the reason speaks about a layer the person keeps to
+not of a size, and `caveats` says why, unless the reason speaks about something the person keeps to
 themselves. The reference implementation keeps the confidence it computed for the closest size: no
 size at 0.83 is a confident "none of these fits", where not enough signal is a confidence below
 0.25.
@@ -237,14 +269,14 @@ A consumer MUST NOT present a confidence from another implementation as comparab
 
 ## What an answer rests on
 
-`based_on` counts what an answer used, not what the profile holds. A count of the profile would
-tell the verifier how full it is, at every level, and not what the answer rests on: for a shirt
-compared on five measurements and decided by two preferences, the example profile holds eight and
-four, among them the inseam and a preference about trousers. The reference implementation counts
-the body measurements a garment was compared on, the preferences that decided a zone it compared,
-and the past purchases it read, each event once. A cold start rests on the purchases it
-was derived from, all of the garment's brand, and counts only those. Nothing the person lists in
-`never_share` is counted (`04-privacy.md`).
+`based_on` counts what an answer used, not what the profile holds. A count of the profile would tell
+the verifier how full it is, at every level, and not what the answer rests on: for a shirt compared
+on five measurements and decided by two preferences, the example profile holds eight and four, among
+them the inseam and a preference about trousers. The reference implementation counts the body
+measurements a garment was compared on, the preferences that decided a zone it compared, and the
+past purchases it read, each event once. A cold start rests on the purchases it was derived from,
+all of the garment's brand or of the garment itself, and counts only those. Nothing the person lists
+in `never_share` is counted (`04-privacy.md`).
 
 ## Caveats and notes
 

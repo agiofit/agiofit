@@ -15,7 +15,8 @@ by the maintainer.** The likely destination is a W3C Community Group — open to
 brings an IPR framework that a personal repository cannot offer.
 
 Until then the commitment is narrow and concrete: schema `$id` URIs will remain resolvable, and
-breaking changes will bump the major version rather than mutate a published schema in place.
+breaking changes will bump the version rather than mutate a published schema in place: the minor
+one while the major is `0`, the major one from `1.0` on (`spec/03-matching.md`, requirement 6).
 
 ## Contributions and IP
 

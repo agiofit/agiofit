@@ -12,10 +12,11 @@ site is <https://agiofit.org>. The specification is a draft: breaking changes ar
 
 ```bash
 pip install agiofit
-python -m agiofit.cli fit-profile.json <garment>.cut-profile.json explained
+python -m agiofit.cli fit-profile.json shirts.cut-profile.json explained
 ```
 
-The two files can come from the builders on the site, which write them in the browser and upload
+The second file is named after the kind of garment: `shirts`, `tops`, `knitwear`, `trousers` or
+`jeans`. The two can come from the builders on the site, which write them in the browser and upload
 nothing, or from the `examples` folder of the repository. What is printed is the Match Report and
 nothing else; `python -m agiofit.cli` with no arguments says how to call it.
 
@@ -59,7 +60,8 @@ leaves, as a number, as a judgement or by name, at any level, though it still co
 answer.
 
 History is read at the resolution it was written: a return that says where the garment was
-wrong corrects those zones, and only a return that does not say where moves them all.
+wrong corrects those zones, whatever it was returned for, and only a return that says too small or
+too large and not where moves them all.
 
 A flaw the person kept a garment despite, in the direction its verdict gives, counts half as much
 the next time sizes are compared, though the report still names it.
@@ -69,16 +71,20 @@ tolerance is doubled with the width. One left out counts as the wide end of what
 measurement usually carries, so leaving it out never makes a measurement look more precise than the
 usual one of its kind.
 
+A fabric that stretches is room for a garment that is tight, never a reason to call one loose, and
+a collar takes nothing from it.
+
 A garment that does not say whether its fabric stretches is judged as rigid, and one with no
 production tolerance within 1 cm, as before; where either was assumed, the answer says so at
 every level and is less sure.
 
 Only the measurements a garment uses count towards how sure an answer is, critical zones triple.
 One declared less precise than usual for its source counts for less, and a girth loses precision
-as it ages, so the same profile is less sure years later.
+as it ages, so the same profile is less sure years later. One that declares no confidence counts
+for its source alone.
 
 A past purchase without a category still counts when it is the same model of the same brand, and
-is left out otherwise rather than guessed.
+is left out otherwise rather than guessed. Two garments that name no brand are not of one brand.
 
 One preference decides each zone, never a sum: the one about the zone before the one about the
 whole garment, the person's own before an inferred one, the latest before an older one.
@@ -103,7 +109,14 @@ centimetre is a whole size, a relaxed fit is about a size larger, not four.
 
 A size is held to its own explanation: one too tight where a seam cannot be let out is not
 recommended, and any other that is too tight or too loose somewhere is named as the closest there
-is, no surer than a cold start, unless the person has already kept a garment despite that flaw.
+is, no surer than a cold start, unless the person has already kept a garment despite that flaw. A
+leg that is too long is not held against a size, since a hem shortens it.
+
+A size that leaves out a critical zone another size publishes is not a candidate, and a size
+already returned for this garment never is, with measurements or without.
+
+Where neither the garment nor the category has an ease of its own, a generic band compares the
+sizes and rules none out: outside it a size is named as a doubt, no surer than a cold start.
 
 A preference the person declared at full strength is a constraint, not a strong taste: a size that
 breaks it is not recommended, and when every size does, none is.
@@ -120,7 +133,8 @@ centimetres without inventing them.
 `based_on` counts what the answer used, not what the profile holds. A layer the person lists in
 `never_share` leaves its counts out, and a measurement listed there is not counted.
 Nor is a layer the person lists there told through the reasoning: no caveat, note or suggestion
-about it leaves, and a size set aside for its sake leaves the alternatives.
+about it leaves, and a size set aside for its sake leaves the alternatives. The same holds for a
+reason that rests only on a measurement listed there.
 
 Who recorded an outcome does not change how much it counts, and `import_ref` never reaches a
 report.

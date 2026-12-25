@@ -71,10 +71,10 @@ they authorise (`03-matching.md`, `MR2`; `04-privacy.md`, `AC4`).
 
 ## What the model already blocks
 
-Arithmetic loss at `result_only` and `explained`, enforced in serialisation and covered by a test.
+The arithmetic leak at `result_only` and `explained`, closed in serialisation and covered by a test.
 Minimum disclosure as the default, declared in the report itself. Computation where the profile
-lives, so custody never transfers for a size to come back. Provenance and confidence on every
-value, so downstream systems cannot silently launder guesses into facts. Per-source deletion.
+lives, so custody never transfers for a size to come back. Provenance and confidence on every value,
+so downstream systems cannot silently launder guesses into facts. Per-source deletion.
 
 ## What it does not block, stated plainly
 

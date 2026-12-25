@@ -39,10 +39,12 @@ than give them as zero: a zero would say that nothing of the kind was used.
 
 A report MUST NOT include a caveat, a note or a suggestion that speaks about a layer the person
 lists, and MUST leave out of its alternatives a size set aside for a reason that layer gives: with
-its score, the size would say that it was set aside. The answer is computed the same. From
-`explained` up the reference implementation says in `caveats` that part of the reasoning was kept
-back at the person's request; at `result_only` it says nothing, since that would only tell the
-verifier that the person keeps something to themselves.
+its score, the size would say that it was set aside. The same holds for a reason that rests only on
+a measurement the person lists: "too tight where it cannot be let out", said of each size of a
+garment whose one critical zone is the chest, is a judgement of the chest. The answer is computed
+the same. From `explained` up the reference implementation says in `caveats` that part of the
+reasoning was kept back at the person's request; at `result_only` it says nothing, since that would
+only tell the verifier that the person keeps something to themselves.
 
 When the person lists `preferences` or `history`, a report MUST NOT include the band of any zone,
 at any level: taken out only where it moved, it would say where it moved.

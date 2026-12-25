@@ -12,17 +12,21 @@ import re
 from dataclasses import dataclass, field, asdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Iterable
 
 from .mapping import (
     ZONE_MAPPINGS,
     MAPPED_ZONES,
     KNOWN_BODY_KEYS,
+    HEMMED_ZONES,
     PREFERENCE_SHIFT,
+    RIGID_GIRTHS,
     STRETCH_CLASS_FRACTION,
     body_key,
     critical_zones,
     default_ease,
     expected_zones,
+    has_default_ease,
 )
 
 SCHEMA_VERSION = "0.2.0"
@@ -401,7 +405,9 @@ def _years_since(stamp: object, now: datetime) -> int:
 def _measurement_quality(measurement: dict, linear: bool, now: datetime) -> float:
     """How far an answer can lean on one body measurement, from 0 to 1.
 
-    Its source and the producer's own confidence say how far the number is trusted. Its
+    Its source and the producer's own confidence say how far the number is trusted. One without a
+    confidence counts for its source alone: the producer has said nothing against it, and it used
+    to count for half, without a word, the same tape measurement at 0.67 instead of 0.76. Its
     tolerance says how precise it is: wider than the usual one for its source, as
     DEFAULT_TOLERANCE_CM has it, and the measurement counts for less in proportion, so a tape
     measurement declared within 3 cm counts like a remembered one within 3. Narrower than usual
@@ -409,7 +415,7 @@ def _measurement_quality(measurement: dict, linear: bool, now: datetime) -> floa
     year since it was taken.
     """
     source = measurement.get("source", "self_reported")
-    trust = SOURCE_WEIGHT.get(source, 0.4) * float(measurement.get("confidence", 0.5))
+    trust = SOURCE_WEIGHT.get(source, 0.4) * float(measurement.get("confidence", 1.0))
     usual = DEFAULT_TOLERANCE_CM.get(source, max(DEFAULT_TOLERANCE_CM.values()))
     uncertainty = _body_tolerance_cm(measurement)
     if not linear:
@@ -710,7 +716,9 @@ def _sizes_already_returned(profile: dict, garment: dict) -> set[str]:
     return {l for l in labels if l}
 
 
-# Which way an outcome pushes the ease when it does not say where the garment was wrong.
+# Which way an outcome pushes the ease when it does not say where the garment was wrong. One not
+# listed here, a garment of the wrong shape or sent back for another reason, gives no way to push
+# on its own, and teaches only through its zone_feedback.
 OUTCOME_DIRECTION = {
     "returned_too_small": 1.0,
     "exchanged_for_larger": 1.0,
@@ -808,10 +816,11 @@ def _history_offsets(
     Returns (offsets_by_zone, total_relevant_outcomes, same_brand_outcomes, evidence_by_zone).
     Same-brand outcomes count double, because sizing drift is overwhelmingly brand-specific. A
     returned or exchanged garment that says where it was wrong, through zone_feedback, moves only
-    those zones, each in the direction of its verdict; a verdict on "overall" covers the zones not
-    named one by one. Only an outcome that does not say where moves every zone the same way. A
-    kept garment moves nothing here: what it records is what was accepted, and _tolerances reads
-    that.
+    those zones, each in the direction of its verdict, whatever it was returned for: a shirt of
+    the wrong shape, too tight at the shoulders, used to teach nothing about shoulders. A verdict
+    on "overall" covers the zones not named one by one. Only an outcome that does not say where
+    moves every zone the same way. A kept garment moves nothing here: what it records is what was
+    accepted, and _tolerances reads that.
 
     On a girth a recent outcome outweighs an old one. An outcome tells how a garment fitted the
     body of that day, and a body moves at the girths, so each one weighs LEARNED_STEP_CM /
@@ -844,12 +853,12 @@ def _history_offsets(
             recency = 1.0 if mapping.linear else LEARNED_STEP_CM / (LEARNED_STEP_CM + drift)
             mass[zone] += recency
             evidence[zone] += weight * recency
-            if outcome is None:
+            if item.get("outcome") == "kept":
                 continue
             if verdicts:
                 verdict = verdicts.get(zone, verdicts.get("overall"))
                 directions[zone] += weight * recency * VERDICT_DIRECTION.get(verdict, 0.0)
-            else:
+            elif outcome is not None:
                 directions[zone] += weight * recency * outcome
     if total == 0:
         return {}, 0, 0, {}
@@ -885,6 +894,21 @@ def _tolerances(profile: dict, garment: dict) -> dict[str, set[str]]:
     return tolerated
 
 
+@dataclass(eq=False)
+class _Candidate:
+    """One size as it was compared. Two are the same only when they are the same object: a
+    garment may list two sizes under one label."""
+
+    score: float
+    label: str
+    lines: list[ExplanationLine]
+    # The zones this size misses, beyond the tolerances, only against a generic ease band or a
+    # fabric nobody described, and which way. No size is ruled out for these alone.
+    guessed: dict[str, str]
+    # Whether the size leaves out a measurement that decides the fit and that others publish.
+    incomplete: bool
+
+
 def _clearly_wrong(
     lines: list[ExplanationLine], tolerated: dict[str, set[str]]
 ) -> list[ExplanationLine]:
@@ -894,41 +918,79 @@ def _clearly_wrong(
     what the tolerances of both measurements account for, and the answer is held to it. A flaw
     the person has already kept a garment despite, in that direction, is the exception: the
     judgement still says so, as it always does, but for this person it is no reason to doubt
-    the size.
+    the size. A leg that is too long is the other: a hem shortens it, and trousers nine
+    centimetres too long, which fitted everywhere else, used to come out as the closest size and
+    not one that fits. One that is too short stays wrong, since there is nothing to let down.
     """
     return [
         line
         for line in lines
         if line.assessment in ("too_tight", "too_loose")
         and FLAW_DIRECTION[line.assessment] not in tolerated.get(line.zone, ())
+        and not (line.assessment == "too_loose" and line.zone in HEMMED_ZONES)
     ]
 
 
-def _cannot_be_let_out(lines: list[ExplanationLine], tolerated: dict[str, set[str]]) -> bool:
-    """Whether a size is too tight at a critical zone, where a seam cannot be let out."""
+def _cannot_be_let_out(
+    lines: list[ExplanationLine], tolerated: dict[str, set[str]], guessed: dict[str, str]
+) -> bool:
+    """Whether a size is too tight at a critical zone, where a seam cannot be let out.
+
+    A miss that rests only on a generic band, or on a fabric nobody described, does not count: a
+    skirt with two centimetres of ease at the waist, which is how skirts are cut, used to get no
+    size at all, because the generic band of a girth starts at six.
+    """
     return any(
-        line.critical and line.assessment == "too_tight"
+        line.critical and line.assessment == "too_tight" and line.zone not in guessed
         for line in _clearly_wrong(lines, tolerated)
     )
 
 
 def _breaks_a_constraint(
-    lines: list[ExplanationLine], ruled_out: dict[str, frozenset[str]]
+    lines: list[ExplanationLine],
+    ruled_out: dict[str, frozenset[str]],
+    guessed: dict[str, str],
 ) -> bool:
     """Whether a size is too tight or too loose where the person has ruled that out.
 
     Unlike in _clearly_wrong, a garment the person once kept despite that flaw does not excuse
-    it: the constraint is what the person says now, the kept garment what they accepted then.
+    it: the constraint is what the person says now, the kept garment what they accepted then. A
+    miss against a generic band counts too, because here it is not alone: the person has said
+    which way they cannot wear.
     """
-    return any(
-        line.assessment in ("too_tight", "too_loose")
-        and FLAW_DIRECTION[line.assessment] in ruled_out.get(line.zone, ())
-        for line in lines
-    )
+    for line in lines:
+        missed = guessed.get(line.zone)
+        if missed is None and line.assessment in ("too_tight", "too_loose"):
+            missed = FLAW_DIRECTION[line.assessment]
+        if missed == "loose" and line.zone in HEMMED_ZONES:
+            continue
+        if missed in ruled_out.get(line.zone, ()):
+            return True
+    return False
 
 
-def _assess(ease: float, lo: float, hi: float, slack: float) -> str:
-    if ease < lo - slack:
+def _incomplete_sizes(garment: dict, crit: set[str]) -> list[bool]:
+    """Which sizes leave out a measurement that decides the fit and that another size publishes.
+
+    A score is a mean over the zones a size was compared on, so the fewer they are the easier it
+    is to score well: beside four sizes measured at five places, an XXL measured at the sleeve
+    alone was the size named. A size whose critical zones are only some of those another size
+    publishes cannot be compared with it. Where no size publishes a critical zone, every zone
+    counts. This reads the garment alone, so it says nothing about the person.
+    """
+    published = [
+        {m.zone for m in ZONE_MAPPINGS if m.garment_key in size.get("finished_measurements", {})}
+        for size in garment.get("sizes", [])
+    ]
+    everything = set().union(*published)
+    decisive = (crit & everything) or everything
+    held = [zones & decisive for zones in published]
+    return [any(zones < other for other in held) for zones in held]
+
+
+def _assess(ease: float, lo: float, hi: float, slack: float, give: float = 0.0) -> str:
+    """The judgement of one zone. What the fabric gives counts on the tight side only."""
+    if ease < lo - slack - give:
         return "too_tight"
     if ease < lo:
         return "snug"
@@ -944,6 +1006,19 @@ def _assess(ease: float, lo: float, hi: float, slack: float) -> str:
 # The two reasons a zone goes unevaluated, as its explanation line says them.
 UNPUBLISHED = "the garment does not publish this measurement"
 UNMEASURED = "no matching body measurement in the profile"
+
+# Why a size is not a candidate, as the note of its alternative says it. "Kept private" is for the
+# person alone: a reason that rests on a measurement they listed in never_share, and so the size
+# with it, never leaves the report.
+RETURNED = "Already returned for this garment."
+INCOMPLETE = "Not measured at a zone that decides the fit and that other sizes publish."
+TOO_TIGHT = "Too tight where it cannot be let out."
+OUTSIDE_LIMIT = "Outside a limit the person has set."
+KEPT_PRIVATE = " The zone is one the person keeps private."
+
+# The sizes the person has sent back, as a caveat names them. Said the same way whether the answer
+# was computed from measurements or from past purchases.
+REMOVED = "Sizes already returned for this exact garment were removed from the candidates: "
 
 
 def recommend(
@@ -969,6 +1044,15 @@ def recommend(
     def about(sentence: str, *layers: str) -> str:
         """The sentence, held back from the verifier if it speaks about a layer kept private."""
         if never.intersection(layers):
+            held_back.append(sentence)
+        return sentence
+
+    def about_zones(sentence: str, zones: Iterable[str]) -> str:
+        """The sentence, held back if every zone it rests on is one the person keeps private.
+
+        It names none of them, but with the others explained beside it, it does not need to.
+        """
+        if withheld_zones and set(zones) <= set(withheld_zones):
             held_back.append(sentence)
         return sentence
 
@@ -1025,17 +1109,19 @@ def recommend(
     unused_ease_zones = sorted(set(declared_ease) - MAPPED_ZONES)
     expected = expected_zones(category, garment)
 
-    scored: list[tuple[float, str, list[ExplanationLine]]] = []
+    incomplete_sizes = _incomplete_sizes(garment, crit)
+    scored: list[_Candidate] = []
     # What the answer rests on, for based_on: the measurements compared, the preferences that
     # decided a zone compared, and whether what the history taught moved one.
     compared: set[str] = set()
     deciding: list[dict] = []
     offset_applied = False
 
-    for size in garment.get("sizes", []):
+    for size, incomplete in zip(garment.get("sizes", []), incomplete_sizes):
         label = size["size_label"]
         finished = size.get("finished_measurements", {})
         lines: list[ExplanationLine] = []
+        guessed: dict[str, str] = {}
         penalty = 0.0
         weight_total = 0.0
 
@@ -1084,11 +1170,16 @@ def recommend(
             # way it follows its unit.
             to_girth = 2.0 if flat and mapping.doubles_when_flat_laid else 1.0
             g_cm = _cm(gm["value"], gm["unit"]) * to_girth
-            g_cm *= 1 + (stretch if not mapping.linear else 0.0)
-            if not mapping.linear and not declares_stretch:
-                assumed_stretch = True
             b_cm = _cm(bm["value"], bm["unit"])
             ease = g_cm - b_cm
+            # What the fabric can give is room for a garment tighter than it was meant to be, and
+            # nothing for one that is not. It used to widen every girth, so the same shirt in a
+            # stretch cloth came out too loose at the collar for the person it fitted in a rigid
+            # one. A garment is measured without stretching it, and its ease is taken the same way.
+            stretches = not mapping.linear and mapping.zone not in RIGID_GIRTHS
+            give = g_cm * stretch if stretches else 0.0
+            if stretches and not declares_stretch:
+                assumed_stretch = True
 
             band = declared_ease.get(mapping.zone)
             if band is not None and _cm(band["min"], band["unit"]) > _cm(
@@ -1106,6 +1197,7 @@ def recommend(
             else:
                 lo, hi = default_ease(category, mapping.zone, mapping.linear)
                 supposed_bands.add(mapping.zone)
+            generic = band is None and not has_default_ease(category, mapping.zone)
 
             shift = _preference_shift(profile, category, mapping.zone, mapping.offset_scale)
             shift += history_offsets.get(mapping.zone, 0.0) * mapping.offset_scale
@@ -1117,8 +1209,16 @@ def recommend(
             if "tolerance" not in gm and not declares_tolerance:
                 assumed_tolerance = True
             meas_tol = garment_tol + _body_tolerance_cm(bm)
-            slack = meas_tol
-            assessment = _assess(ease, lo, hi, slack)
+            assessment = _assess(ease, lo, hi, meas_tol, give)
+            if generic and assessment in ("too_tight", "too_loose"):
+                # Outside a band chosen for no garment in particular. That is a reason to be less
+                # sure, not a verdict, unless the garment is smaller than the body itself, which
+                # takes no band to see; and even then a fabric nobody described may give.
+                smaller_than_the_body = ease < -(meas_tol + give)
+                if not smaller_than_the_body or (stretches and not declares_stretch):
+                    guessed[mapping.zone] = FLAW_DIRECTION[assessment]
+                if not smaller_than_the_body:
+                    assessment = "snug" if assessment == "too_tight" else "roomy"
 
             if ease < lo:
                 distance = lo - ease
@@ -1128,6 +1228,8 @@ def recommend(
                 distance = 0.0
 
             scale = max(1.0, meas_tol + (1.0 if mapping.linear else 3.0))
+            if ease < lo:
+                scale += give
             zone_penalty = distance / scale
             if is_critical and ease < lo:
                 zone_penalty *= 1.5  # too tight in a zone that cannot be let out
@@ -1153,9 +1255,9 @@ def recommend(
         score = 1.0 / (1.0 + penalty / weight_total)
         if size.get("availability") == "out_of_stock":
             score *= 0.5
-        scored.append((score, label, lines))
+        scored.append(_Candidate(score, label, lines, guessed, incomplete))
 
-    scored.sort(key=lambda t: -t[0])
+    scored.sort(key=lambda c: -c.score)
 
     # A history entry pointing at this very document is not evidence about a
     # similar garment: it is this garment, already worn by this person. Where the
@@ -1163,39 +1265,48 @@ def recommend(
     # correctability the specification promises purely nominal. The entry does not
     # outweigh the calculation, it removes one option from it.
     returned_labels = _sizes_already_returned(profile, garment)
-    rejected = [t for t in scored if _label_key(t[1]) in returned_labels]
-    all_returned = bool(rejected) and len(rejected) == len(scored)
-    if rejected and not all_returned:
-        scored = [t for t in scored if _label_key(t[1]) not in returned_labels]
+    rejected = [c for c in scored if _label_key(c.label) in returned_labels]
+    left = [c for c in scored if c not in rejected]
+    all_returned = bool(rejected) and not left
 
-    # A size judged too tight where the garment cannot be let out does not fit, however it does
-    # elsewhere and however it compares with the others. Like a size already returned, it leaves
-    # the candidates and comes back among the alternatives with the reason. The scores weigh such
-    # a zone heavily already, so this seldom changes which size wins. It matters when every size
-    # is too tight there: the answer used to be the least tight of them, named with the confidence
-    # of one that fits. A size outside a constraint the person declared is held the same way, and
-    # comes back with a reason of its own, which names neither the zone nor the preference.
-    unfit = (
-        []
-        if all_returned
-        else [
-            t
-            for t in scored
-            if _cannot_be_let_out(t[2], tolerated) or _breaks_a_constraint(t[2], ruled_out)
-        ]
-    )
-    # The ones ruled out by the person's constraint alone, not by where they cannot be let out.
-    by_constraint = [t for t in unfit if not _cannot_be_let_out(t[2], tolerated)]
-    nothing_fits = bool(unfit) and len(unfit) == len(scored)
-    if unfit and not nothing_fits:
-        scored = [t for t in scored if all(t is not u for u in unfit)]
+    # A size that cannot be compared with the others, because it leaves out what decides the fit,
+    # leaves the candidates too, and so does one that does not fit. A size judged too tight where
+    # the garment cannot be let out does not, however it does elsewhere and however it compares
+    # with the others. Like a size already returned, it comes back among the alternatives with
+    # the reason. The scores weigh such a zone heavily already, so this seldom changes which size
+    # wins. It matters when every size is too tight there: the answer used to be the least tight
+    # of them, named with the confidence of one that fits. A size outside a constraint the person
+    # declared is held the same way, and comes back with a reason of its own, which names neither
+    # the zone nor the preference.
+    def does_not_fit(size: _Candidate, lines: list[ExplanationLine]) -> str | None:
+        """Why a size does not fit, going by these of its lines, or None if nothing says so."""
+        if _cannot_be_let_out(lines, tolerated, size.guessed):
+            return TOO_TIGHT
+        if _breaks_a_constraint(lines, ruled_out, size.guessed):
+            return OUTSIDE_LIMIT
+        return None
+
+    def shown(lines: list[ExplanationLine]) -> list[ExplanationLine]:
+        """The lines that may leave: those about a measurement the person keeps private do not."""
+        return [line for line in lines if line.zone not in withheld_zones]
+
+    unmeasured = [c for c in left if c.incomplete]
+    unfit = {c: why for c in left if not c.incomplete and (why := does_not_fit(c, c.lines))}
+    candidates = [c for c in left if c not in unmeasured and c not in unfit]
+    nothing_fits = bool(left) and not candidates
+    # With no candidate the answer still says how the closest size does, among those that can be
+    # compared if there are any.
+    scored = candidates or left or rejected
+    scored = [c for c in scored if not c.incomplete] or scored
 
     computed_at = now.isoformat(timespec="seconds")
 
     if not scored:
         # Cold start: nothing to compare numerically. Fall back on what the person actually wore.
         # This path is the whole argument for the history layer — it works with zero measurements.
-        label, conf, notes, purchases = _history_only_size(profile, garment)
+        label, conf, notes, purchases, removed = _history_only_size(
+            profile, garment, returned_labels
+        )
         # Which side is empty decides who is being told to do something. Blaming the
         # profile when the garment carries no measurements sends the one person who
         # cannot fix it off to measure themselves again.
@@ -1220,8 +1331,9 @@ def recommend(
                 ExplanationLine(zone="overall", assessment="unknown", note=about(n, "history"))
                 for n in notes
             ],
-            # The answer rests on the purchases it was derived from, all of the garment's brand:
-            # those of other brands are refused here, and nothing was compared.
+            # The answer rests on the purchases it was derived from, all of the garment's brand, or
+            # of the garment itself when it names none: any other is refused here, and nothing was
+            # compared.
             based_on=_based_on(
                 profile,
                 compared=set(),
@@ -1233,6 +1345,11 @@ def recommend(
             caveats=(
                 [nothing_to_compare]
                 + ([about("Answer derived from past purchases alone.", "history")] if label else [])
+                + (
+                    [about(REMOVED + ", ".join(removed) + ".", "history")]
+                    if label and removed
+                    else []
+                )
                 # Explanation is withheld at result_only, so a reason that lives only
                 # there is a reason the reader never gets. With no size named, the notes
                 # say why the history could not be used; with one named, they count the
@@ -1247,17 +1364,21 @@ def recommend(
             withheld_sentences=held_back,
         )
 
-    best_score, best_label, best_lines = scored[0]
-    runner_up = scored[1][0] if len(scored) > 1 else 0.0
+    best = scored[0]
+    best_lines = best.lines
+    # The distance from the next best size, or None when there is no other to be mistaken for. A
+    # size set aside because it was not measured enough might have been the better one, so beside
+    # it no distance counts: leaving out what would have told must not make an answer surer.
+    margin = best.score - scored[1].score if len(scored) > 1 else None
+    if unmeasured:
+        margin = 0.0
 
     confidence = _confidence(
         body=body,
         lines=best_lines,
-        best=best_score,
-        runner_up=runner_up,
+        margin=margin,
         history_evidence=history_evidence,
         supposed_bands=supposed_bands,
-        n_sizes=len(scored),
         unreachable_critical_n=len(unreachable_critical),
         assumed_n=int(assumed_stretch) + int(assumed_tolerance),
         category=category,
@@ -1280,17 +1401,35 @@ def recommend(
     # 120 cm chest the answer was a 42 at 0.80, a shirt with no ease left there. It is still
     # named, as the closest there is, but no surer than a cold start, and the person is told at
     # every level, without the zone, which only the explanation names, unless they keep the body
-    # to themselves.
-    misfits = [] if (all_returned or nothing_fits) else _clearly_wrong(best_lines, tolerated)
-    if misfits:
-        confidence = min(confidence, COLD_START_CEILING)
-        caveats.append(
-            about(
-                "The recommended size is clearly too tight or too loose somewhere: it is the "
-                "closest size, not one that fits.",
-                "body",
+    # to themselves, or the one measurement it rests on. A zone outside a generic band holds the
+    # answer the same way and for less: nobody said how this garment is meant to fit there.
+    if not (all_returned or nothing_fits):
+        misfits = [line.zone for line in _clearly_wrong(best_lines, tolerated)]
+        doubts = [
+            zone
+            for zone, missed in best.guessed.items()
+            if missed not in tolerated.get(zone, ())
+            and not (missed == "loose" and zone in HEMMED_ZONES)
+        ]
+        if misfits:
+            confidence = min(confidence, COLD_START_CEILING)
+            caveats.append(
+                about_zones(
+                    "The recommended size is clearly too tight or too loose somewhere: it is the "
+                    "closest size, not one that fits.",
+                    misfits,
+                )
             )
-        )
+        elif doubts:
+            confidence = min(confidence, COLD_START_CEILING)
+            caveats.append(
+                about_zones(
+                    "Nothing says how much ease this kind of garment is meant to have somewhere, "
+                    "and the recommended size is outside a generic range there: it may be meant "
+                    "to fit that way, and it may not.",
+                    doubts,
+                )
+            )
 
     if supposed_bands:
         caveats.append(
@@ -1381,13 +1520,23 @@ def recommend(
     if confidence < 0.4:
         caveats.append("Low confidence: treat this as a starting point, not an answer.")
 
+    left_aside = sorted(
+        {
+            size["size_label"]
+            for size, incomplete in zip(garment.get("sizes", []), incomplete_sizes)
+            if incomplete
+        }
+    )
+    if left_aside:
+        # About the garment, so said at every level, and of every such size, whatever else was
+        # found about it: which of them had another reason is the person's.
+        caveats.append(
+            "These sizes leave out a measurement that decides the fit and that other sizes "
+            "publish, so they were not candidates: " + ", ".join(left_aside) + "."
+        )
     if rejected and not all_returned:
         caveats.append(
-            about(
-                "Sizes already returned for this exact garment were removed from the "
-                "candidates: " + ", ".join(sorted(lbl for _, lbl, _ in rejected)) + ".",
-                "history",
-            )
+            about(REMOVED + ", ".join(sorted(c.label for c in rejected)) + ".", "history")
         )
     if all_returned:
         # Every size on offer has already come back. Naming one anyway would be
@@ -1401,71 +1550,78 @@ def recommend(
             )
         )
     if nothing_fits:
-        # The same, for sizes too tight where they cannot be let out or outside a constraint the
-        # person declared, and the reason goes out at every level: without it a result_only
-        # answer reads as not knowing, when what is known is that nothing here fits. It names no
-        # zone and no preference, and it is held back when it speaks about a layer the person
-        # keeps to themselves: the sizes are judged against the body, a constraint is a
-        # preference, and "every other size" says that some came back.
-        if not by_constraint:
-            reason = "too tight where it cannot be let out"
-        elif len(by_constraint) == len(unfit):
-            reason = "outside a limit the person has set"
-        else:
-            reason = (
-                "either too tight where it cannot be let out or outside a limit the person "
-                "has set"
-            )
-        caveats.append(
-            about(
-                ("Every other size" if rejected else "Every size")
-                + " of this garment is "
-                + reason
-                + ". No size is named, deliberately.",
-                "body",
-                *(["preferences"] if by_constraint else []),
-                *(["history"] if rejected else []),
-            )
+        # The same, for sizes too tight where they cannot be let out, outside a constraint the
+        # person declared or not measured enough, and the reason goes out at every level: without
+        # it a result_only answer reads as not knowing, when what is known is that nothing here
+        # fits. It names no zone and no preference, and it is held back when it speaks about
+        # something the person keeps to themselves: the sizes are judged against the body, a
+        # constraint is a preference, and "every other size" says that some came back.
+        by_constraint = OUTSIDE_LIMIT in unfit.values()
+        reasons = (
+            (["too tight where it cannot be let out"] if TOO_TIGHT in unfit.values() else [])
+            + (["outside a limit the person has set"] if by_constraint else [])
+            + (["not measured where it decides the fit"] if unmeasured else [])
         )
+        reason = (
+            reasons[0]
+            if len(reasons) == 1
+            else "either " + ", ".join(reasons[:-1]) + " or " + reasons[-1]
+        )
+        sentence = about(
+            ("Every other size" if rejected else "Every size")
+            + " of this garment is "
+            + reason
+            + ". No size is named, deliberately.",
+            *(["preferences"] if by_constraint else []),
+            *(["history"] if rejected else []),
+        )
+        if any(does_not_fit(c, shown(c.lines)) is None for c in unfit):
+            held_back.append(sentence)
+        caveats.append(sentence)
     if all_returned or nothing_fits:
         # The reason has just been given, and "not enough signal" would be false next to it.
         recommended = None
     else:
-        recommended = best_label if confidence >= 0.25 else None
+        recommended = best.label if confidence >= 0.25 else None
         if recommended is None:
             caveats.append(
                 "Not enough signal to name a size. Returning alternatives only, deliberately."
             )
+
+    def set_aside(size: _Candidate) -> dict:
+        """A size that was not a candidate, as an alternative that says why.
+
+        What the garment left out comes first, because it is the shop's own and gives nothing
+        away. A reason that rests only on a measurement the person keeps private is written
+        differently, for them, and held back: "Too tight where it cannot be let out." said of
+        each size of a sweater, whose only critical zone is the chest, was a judgement of the
+        chest they had asked to keep.
+        """
+        if size.incomplete:
+            note = INCOMPLETE
+        elif size in rejected:
+            note = about(RETURNED, "history")
+        elif (why := does_not_fit(size, shown(size.lines))) is not None:
+            note = about(why, *(["preferences"] if why == OUTSIDE_LIMIT else []))
+        else:
+            note = unfit[size] + KEPT_PRIVATE
+            held_back.append(note)
+        return {"size_label": size.label, "score": round(size.score, 2), "note": note}
+
+    # The closest size comes first among them when it is not the one named: an answer too unsure
+    # to name a size used to list the others and leave out the best.
+    if all_returned or nothing_fits:
+        offered = []
+    else:
+        offered = scored[1:4] if recommended is not None else scored[:3]
 
     return MatchReport(
         cut_profile_id=garment.get("cut_profile_id", ""),
         recommended_size=recommended,
         confidence=confidence,
         disclosure_level=disclosure_level,
-        alternatives=[
-            {"size_label": lbl, "score": round(sc, 2)}
-            for sc, lbl, _ in ([] if nothing_fits else scored[1:4])
-        ]
-        + [
-            {
-                "size_label": lbl,
-                "score": round(sc, 2),
-                "note": about("Already returned for this garment.", "history"),
-            }
-            for sc, lbl, _ in (rejected if not all_returned else [])
-        ]
-        + [
-            {
-                "size_label": t[1],
-                "score": round(t[0], 2),
-                "note": (
-                    about("Outside a limit the person has set.", "body", "preferences")
-                    if any(t is u for u in by_constraint)
-                    else about("Too tight where it cannot be let out.", "body")
-                ),
-            }
-            for t in unfit
-        ],
+        alternatives=[{"size_label": c.label, "score": round(c.score, 2)} for c in offered]
+        + [set_aside(c) for c in [*rejected, *unmeasured, *unfit]],
         explanation=best_lines,
         based_on=_based_on(
             profile,
@@ -1577,8 +1733,8 @@ def _label_estimate_ceiling(body: dict, lines: list[ExplanationLine], category: 
 
 
 def _confidence(
-    *, body, lines, best, runner_up, history_evidence, supposed_bands, n_sizes,
-    unreachable_critical_n, assumed_n, category, now
+    *, body, lines, margin, history_evidence, supposed_bands, unreachable_critical_n, assumed_n,
+    category, now
 ) -> float:
     known = [l for l in lines if l.assessment != "unknown"]
     if not known:
@@ -1613,8 +1769,7 @@ def _confidence(
     source_quality = weighted / total
     history_factor = history / total
 
-    margin = best - runner_up if n_sizes > 1 else 0.15
-    margin_factor = min(1.0, margin / 0.12)
+    margin_factor = 1.0 if margin is None else min(1.0, margin / 0.12)
     # What judging against category defaults costs is a share of the zones compared, not a count
     # of comparisons. Counted once for every size and every zone, the same missing band cost four
     # times as much on a garment of four sizes, reached the cap at its second zone, and cost a
@@ -1735,14 +1890,24 @@ def _labels_by_size(garment: dict) -> list[str]:
     return [label for _, label in placed]
 
 
-def _history_only_size(profile: dict, garment: dict) -> tuple[str | None, float, list[str], int]:
+def _history_only_size(
+    profile: dict, garment: dict, returned_labels: set[str]
+) -> tuple[str | None, float, list[str], int, list[str]]:
     """Guess a size from past outcomes alone, with no body measurements at all.
 
     Only same-brand history is trusted here: a size label from one brand says almost nothing about
-    another brand's label, and pretending otherwise is how size charts got their reputation. The
-    latest purchase counts most, found by its moment: ordered as text, a date written in another
-    time zone could pass for the latest when it was not. The number of purchases the size was
-    derived from comes back with it: they are what the answer rests on, and no others.
+    another brand's label, and pretending otherwise is how size charts got their reputation. A
+    garment that names no brand has no brand in common with anything: two missing names used to
+    pass for one brand, and a size came out of another maker's label. What is left is a purchase
+    of this very garment, joined by its cut_profile_id, whose labels are these.
+
+    The latest purchase counts most, found by its moment: ordered as text, a date written in
+    another time zone could pass for the latest when it was not. A size already sent back for this
+    garment is not a guess worth making, here as where there are measurements: a 41 returned as
+    too small and a 42 returned as too large used to answer 42.
+
+    The number of purchases the size was derived from comes back with it: they are what the answer
+    rests on, and no others. So do the sizes left out because they had been returned.
     """
     labels = _labels_by_size(garment)
     # Where each label stands, as _label_key reads it: the first, if two read alike.
@@ -1750,6 +1915,7 @@ def _history_only_size(profile: dict, garment: dict) -> tuple[str | None, float,
     for index, label in enumerate(labels):
         positions.setdefault(_label_key(label), index)
     brand = garment.get("brand")
+    cut_id = _reference_key(garment.get("cut_profile_id"))
     step = {
         "kept": 0,
         "returned_too_small": 1,
@@ -1759,10 +1925,13 @@ def _history_only_size(profile: dict, garment: dict) -> tuple[str | None, float,
     }
 
     crossed_systems = False
+    removed: set[str] = set()
     candidates: list[tuple[datetime, str, float]] = []  # (occurred_at, label, weight)
     for item in _history(profile):
         ref = item.get("garment_ref", {})
-        if ref.get("brand") != brand or not _same_category(ref, garment):
+        same_garment = cut_id is not None and _reference_key(ref.get("cut_profile_id")) == cut_id
+        same_brand = bool(brand) and ref.get("brand") == brand and _same_category(ref, garment)
+        if not (same_garment or same_brand):
             continue
         if not _same_size_system(ref, garment):
             crossed_systems = True
@@ -1776,17 +1945,32 @@ def _history_only_size(profile: dict, garment: dict) -> tuple[str | None, float,
         idx = position + delta
         if not 0 <= idx < len(labels):
             continue
-        same_style = ref.get("style_id") == garment.get("style_id")
+        if _label_key(labels[idx]) in returned_labels:
+            removed.add(labels[idx])
+            continue
+        style = ref.get("style_id")
+        same_style = same_garment or (bool(style) and style == garment.get("style_id"))
         candidates.append((_when(item.get("occurred_at")), labels[idx], 1.5 if same_style else 1.0))
 
     if not candidates:
-        notes = ["No usable purchase history for this brand and category."]
+        if removed:
+            notes = [
+                "Every size that past purchases point to has already been returned for this "
+                "garment. No size is named, deliberately."
+            ]
+        elif brand:
+            notes = ["No usable purchase history for this brand and category."]
+        else:
+            notes = [
+                "The garment names no brand, so only past purchases of this very garment could "
+                "say something about its sizes, and there are none that do."
+            ]
         if crossed_systems:
             notes.append(
-                "History for this brand exists but is labelled in a different size "
-                "system, so it was not used."
+                f"History for this {'brand' if brand else 'garment'} exists but is labelled in a "
+                "different size system, so it was not used."
             )
-        return None, 0.0, notes, 0
+        return None, 0.0, notes, 0, sorted(removed)
 
     candidates.sort(reverse=True)  # most recent first
     scores: dict[str, float] = {}
@@ -1798,6 +1982,8 @@ def _history_only_size(profile: dict, garment: dict) -> tuple[str | None, float,
     confidence = min(COLD_START_CEILING, 0.18 + 0.07 * len(candidates))
     agreement = scores[best] / sum(scores.values())
     confidence *= 0.6 + 0.4 * agreement
-    return best, round(confidence, 3), [
-        f"Derived from {len(candidates)} past {brand} purchase(s) in this category, no measurements used."
-    ], len(candidates)
+    origin = f"past {brand} purchase(s) in this category" if brand else (
+        "past purchase(s) of this very garment"
+    )
+    notes = [f"Derived from {len(candidates)} {origin}, no measurements used."]
+    return best, round(confidence, 3), notes, len(candidates), sorted(removed)
