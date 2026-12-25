@@ -68,11 +68,18 @@ part of this criterion (question 6 in `spec/05-open-questions.md`).
 
 ## v0.3 — protocol extensions
 
-Propose `catalog.cut_profile`, `fit.fit_profile` and `fit.match_report` as namespaced extensions
-to the agentic commerce protocols. Question 3 in `spec/05-open-questions.md` has an answer: UCP
-has a formal extension mechanism that needs no maintainer's approval, so on UCP this can be a
-module over the protocol; ACP has one too, still a draft, and nothing is proposed there until it
-is stable.
+Let a shop say, inside an agentic commerce protocol, where the Cut Profile of a product is, so that
+the person's side can work out the size. A draft for UCP is in `extensions/ucp/`: one optional
+field on the catalog, which travels from the shop and never towards it.
+
+This section used to name three extensions. Two are gone, for the same reason: neither is needed
+to buy the right size. `fit.fit_profile` would carry the profile, and since v0.2 the profile stays
+with the person. `fit.match_report` would send the answer back to the shop, which gives the person
+nothing in return and, at checkout, puts a confidence next to a name.
+
+Question 3 in `spec/05-open-questions.md` has an answer: UCP has a formal extension mechanism that
+needs no maintainer's approval, so there this is a module over the protocol; ACP has one too, still
+a draft, and nothing is proposed there until it is stable.
 
 ## v0.4 — the importer
 

@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agiofit.org/ucp/2026-12-24/cut-profile.schema.json",
+  "name": "org.agiofit.shopping.cut_profile",
+  "version": "2026-12-24",
+  "title": "Agio Fit Cut Profile for UCP",
+  "description": "Lets a Business say where the Cut Profile of a product is, that is, how the garment is cut in each size. Refers to Cut Profiles of Agio Fit v0.2. Nothing about the person has a field here. Draft.",
+  "requires": {
+    "protocol": {
+      "min": "2026-08-25"
+    },
+    "capabilities": {
+      "dev.ucp.shopping.catalog.search": {
+        "min": "2026-08-25"
+      },
+      "dev.ucp.shopping.catalog.lookup": {
+        "min": "2026-08-25"
+      }
+    }
+  },
+  "$defs": {
+    "cut_profile_reference": {
+      "type": "object",
+      "title": "Cut Profile Reference",
+      "description": "Where a Cut Profile is, and which product option holds its sizes. A Cut Profile describes one cut in all its sizes.",
+      "required": [
+        "cut_profile_id",
+        "cut_profile_uri"
+      ],
+      "properties": {
+        "cut_profile_id": {
+          "type": "string",
+          "minLength": 8,
+          "pattern": "^\\S{8,}$",
+          "description": "The identifier written inside the Cut Profile."
+        },
+        "cut_profile_uri": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://[^\\s/?#@]+(/[^\\s?#]*)?$",
+          "description": "Where the Cut Profile is served, over https, with no credentials, query or fragment. The same address for everyone."
+        },
+        "size_option": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The name of the product option that holds the size labels of the Cut Profile, written as in this response, for example Size."
+        }
+      }
+    },
+    "variant_with_cut_profile": {
+      "allOf": [
+        {
+          "$ref": "https://ucp.dev/2026-08-25/schemas/shopping/types/variant.json"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "agiofit_cut_profile": {
+              "$ref": "#/$defs/cut_profile_reference",
+              "description": "The cut of this variant, when it is not the cut declared on the product. It replaces the product's reference as a whole."
+            }
+          }
+        }
+      ]
+    },
+    "product_with_cut_profile": {
+      "allOf": [
+        {
+          "$ref": "https://ucp.dev/2026-08-25/schemas/shopping/types/product.json"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "agiofit_cut_profile": {
+              "$ref": "#/$defs/cut_profile_reference",
+              "description": "The cut of every variant that declares none of its own."
+            },
+            "variants": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/variant_with_cut_profile"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "dev.ucp.shopping.catalog.search": {
+      "$defs": {
+        "search_response": {
+          "allOf": [
+            {
+              "$ref": "https://ucp.dev/2026-08-25/schemas/shopping/catalog_search.json#/$defs/search_response"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "products": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/product_with_cut_profile"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "dev.ucp.shopping.catalog.lookup": {
+      "$defs": {
+        "lookup_response": {
+          "allOf": [
+            {
+              "$ref": "https://ucp.dev/2026-08-25/schemas/shopping/catalog_lookup.json#/$defs/lookup_response"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "products": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/product_with_cut_profile"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "get_product_response": {
+          "allOf": [
+            {
+              "$ref": "https://ucp.dev/2026-08-25/schemas/shopping/catalog_lookup.json#/$defs/get_product_response"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "product": {
+                  "$ref": "#/$defs/product_with_cut_profile"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

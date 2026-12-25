@@ -1,0 +1,142 @@
+{
+  "ucp": {
+    "version": "2026-08-25",
+    "capabilities": {
+      "dev.ucp.shopping.catalog.search": [
+        {
+          "version": "2026-08-25"
+        }
+      ],
+      "org.agiofit.shopping.cut_profile": [
+        {
+          "version": "2026-12-24"
+        }
+      ]
+    }
+  },
+  "products": [
+    {
+      "id": "prod_oxf_classic",
+      "title": "Classic Oxford Shirt",
+      "description": {
+        "plain": "Regular-fit Oxford shirt, 100% cotton."
+      },
+      "price_range": {
+        "min": {
+          "amount": 8900,
+          "currency": "EUR"
+        },
+        "max": {
+          "amount": 8900,
+          "currency": "EUR"
+        }
+      },
+      "options": [
+        {
+          "name": "Size",
+          "values": [
+            {
+              "label": "39"
+            },
+            {
+              "label": "40"
+            },
+            {
+              "label": "41"
+            },
+            {
+              "label": "42"
+            }
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_oxf_41",
+          "title": "41",
+          "description": {
+            "plain": "Regular-fit Oxford shirt, 100% cotton."
+          },
+          "price": {
+            "amount": 8900,
+            "currency": "EUR"
+          },
+          "availability": {
+            "available": true
+          },
+          "options": [
+            {
+              "name": "Size",
+              "label": "41"
+            }
+          ]
+        },
+        {
+          "id": "var_oxf_39",
+          "title": "39",
+          "description": {
+            "plain": "Regular-fit Oxford shirt, 100% cotton."
+          },
+          "price": {
+            "amount": 8900,
+            "currency": "EUR"
+          },
+          "availability": {
+            "available": true
+          },
+          "options": [
+            {
+              "name": "Size",
+              "label": "39"
+            }
+          ]
+        },
+        {
+          "id": "var_oxf_40",
+          "title": "40",
+          "description": {
+            "plain": "Regular-fit Oxford shirt, 100% cotton."
+          },
+          "price": {
+            "amount": 8900,
+            "currency": "EUR"
+          },
+          "availability": {
+            "available": true
+          },
+          "options": [
+            {
+              "name": "Size",
+              "label": "40"
+            }
+          ]
+        },
+        {
+          "id": "var_oxf_42",
+          "title": "42",
+          "description": {
+            "plain": "Regular-fit Oxford shirt, 100% cotton."
+          },
+          "price": {
+            "amount": 8900,
+            "currency": "EUR"
+          },
+          "availability": {
+            "available": true
+          },
+          "options": [
+            {
+              "name": "Size",
+              "label": "42"
+            }
+          ]
+        }
+      ],
+      "agiofit_cut_profile": {
+        "cut_profile_id": "sartoria-esempio:OXF-CLASSIC:2026",
+        "cut_profile_uri": "https://sartoria-esempio.example/cut-profiles/oxf-classic-2026.json",
+        "size_option": "Size"
+      }
+    }
+  ]
+}

@@ -18,8 +18,8 @@ Listed rather than hidden. Contributions on any of these are more useful than sc
    they cannot, it stays an out-of-band API and the ambition changes shape. Answered in August
    2026, unevenly. UCP has a formal extension mechanism that needs no maintainer's approval,
    provided the schema is served from the extension's own domain, here `agiofit.org`. ACP has an
-   extensions framework too, still a draft. The question stays listed until the ACP side is
-   stable.
+   extensions framework too, still a draft. A draft extension for UCP is in `extensions/ucp/`. The
+   question stays listed until the ACP side is stable.
 
 4. **How do you bootstrap cut profiles?** Roughly: second-hand marketplaces where sellers
    already measure by hand, brands with return-rate pain and no vendor budget, and community

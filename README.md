@@ -51,8 +51,9 @@ Four documents, that's all:
   The command line tool is a reference for checking the specification.
 - **Not a body-scanning technology.** Measurements can come from a tape, a scan, an import, or an
   inference. The schema records *which*, and does not care how you got there.
-- **Not a protocol.** v0.3 proposes these as namespaced extensions to existing agentic commerce
-  protocols. Until then this is a data model that works perfectly well over a plain HTTP API.
+- **Not a protocol.** A draft extension (`extensions/ucp/`) lets a shop point to a Cut Profile
+  from an existing agentic commerce protocol. The data model does not depend on it, and works
+  perfectly well over a plain HTTP API.
 - **Not a size chart aggregator.** Those exist and they are the wrong abstraction: they describe
   what a brand calls a size, not how a garment is actually cut.
 
@@ -125,12 +126,13 @@ spec/        the normative prose — read 00-overview.md first
 schemas/     JSON Schema 2020-12 definitions
 examples/    valid documents, including a deliberately cold-start profile
 reference/   Python reference implementation and tests
+extensions/  drafts that connect the model to existing protocols
 ```
 
 ## Licensing
 
-- Specification, schemas and examples: **CC BY 4.0** (`LICENSE-SPEC`)
-- Reference implementation: **Apache License 2.0** (`LICENSE`, `NOTICE`)
+- Specification, schemas, examples and extension drafts: **CC BY 4.0** (`LICENSE-SPEC`)
+- Reference implementation and scripts: **Apache License 2.0** (`LICENSE`, `NOTICE`)
 
 Apache 2.0 is chosen deliberately: size recommendation is a patent-dense field, and the express
 patent grant matters more here than it would elsewhere. Publishing the specification openly is

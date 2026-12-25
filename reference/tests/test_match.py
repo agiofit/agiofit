@@ -3064,3 +3064,35 @@ def test_the_cli_writes_its_report_in_utf8_whatever_the_console(tmp_path, monkey
     console.flush()
     report = json.loads(console.buffer.getvalue().decode("utf-8"))
     assert report["cut_profile_id"] == "maglificio-città:camicia:2026"
+
+
+def test_the_ucp_extension_draft_agrees_with_itself_and_with_the_cut_profile():
+    """extensions/ucp/check.py needs the UCP schemas and a tool this suite does not install. What
+    can drift without them is checked here: the name, version and address the draft gives in three
+    places, and the reference in its examples, which has to be one a Cut Profile could carry.
+    """
+    jsonschema = pytest.importorskip("jsonschema")
+    here = ROOT / "extensions" / "ucp"
+    schema = json.loads((here / "cut-profile.schema.json").read_text(encoding="utf-8"))
+    text = (here / "cut-profile.md").read_text(encoding="utf-8")
+    name, version = schema["name"], schema["version"]
+    assert f"`{name}`" in text and f"`{version}`" in text
+    assert schema["$id"] == f"https://agiofit.org/ucp/{version}/cut-profile.schema.json"
+
+    profile = json.loads((here / "examples" / "profile.json").read_text(encoding="utf-8"))
+    (declared,) = profile["ucp"]["capabilities"][name]
+    assert (declared["version"], declared["schema"]) == (version, schema["$id"])
+
+    reference = schema["$defs"]["cut_profile_reference"]
+    in_cut_profile = json.loads(
+        (SCHEMAS / "cut-profile.schema.json").read_text(encoding="utf-8")
+    )["properties"]["cut_profile_id"]
+    for keyword in ("type", "pattern", "minLength"):
+        assert reference["properties"]["cut_profile_id"].get(keyword) == in_cut_profile[keyword]
+
+    examples = here / "examples"
+    found = json.loads((examples / "get-product-response.json").read_text(encoding="utf-8"))
+    listed = json.loads((examples / "search-response.json").read_text(encoding="utf-8"))
+    for product in (found["product"], *listed["products"]):
+        jsonschema.validate(product["agiofit_cut_profile"], reference)
+        assert product["agiofit_cut_profile"]["cut_profile_id"] in text

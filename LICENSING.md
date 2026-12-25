@@ -6,8 +6,9 @@ of artefact and they need different instruments.
 
 ## Specification, schemas and examples — CC BY 4.0
 
-The contents of `spec/`, `schemas/`, `examples/` and the Markdown documents at the repository root
-are licensed under the Creative Commons Attribution 4.0 International Licence.
+The contents of `spec/`, `schemas/`, `examples/` and `extensions/`, except the Python scripts in
+the last, and the Markdown documents at the repository root are licensed under the Creative
+Commons Attribution 4.0 International Licence.
 
 Full text: `LICENSE-SPEC`, taken verbatim from creativecommons.org.
 
@@ -18,7 +19,8 @@ it harder for a company to incorporate, and at this stage adoption matters more 
 
 ## Reference implementation — Apache 2.0
 
-The contents of `reference/` are licensed under the Apache License, Version 2.0.
+The contents of `reference/` and the Python scripts in `extensions/` are licensed under the Apache
+License, Version 2.0.
 
 Full text: `LICENSE`, taken verbatim from apache.org. See also `NOTICE`.
 
