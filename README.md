@@ -80,12 +80,9 @@ Four documents, that's all:
 **Without Python.** Two builders write and validate a document in the browser, from tape
 measurements: the [Cut Profile builder](https://agiofit.org/builder/cut-profile/) for a garment
 laid flat, and the [Fit Profile builder](https://agiofit.org/builder/fit-profile/) for your own
-body, which keeps nothing, not even a draft. Nothing is uploaded. Comparing the two files is the
-one step that needs Python: with the reference implementation installed as below,
-
-```bash
-python -m agiofit.cli fit-profile.json shirts.cut-profile.json explained
-```
+body, which keeps nothing, not even a draft. [Try a comparison](https://agiofit.org/try/) then runs
+the reference implementation, as published on PyPI, on those two files or on the examples, and
+shows the exact report a shop would receive. Nothing is uploaded.
 
 **With Python,** 3.10 or later. Install the package, download an example profile and an example
 shirt, and compare them:
@@ -100,6 +97,9 @@ python -m agiofit.cli profile-mature.json cut-shirt.json explained
 What is printed is a Match Report: it recommends size 41 and gives a judgement for each zone. The
 example profile asks for `result_only` unless told otherwise, so the command names `explained` to
 show the per-zone reasoning.
+
+With files made in the builders the command is the same:
+`python -m agiofit.cli fit-profile.json shirts.cut-profile.json explained`.
 
 In Windows PowerShell, write `curl.exe` instead of `curl`. If `pip` refuses to install outside a
 virtual environment, make one first: `python3 -m venv .venv`, then `. .venv/bin/activate`.
