@@ -31,17 +31,17 @@ subtraction is closed (`04-privacy.md`), but it is not the only attack:
 
 - *Crafted garments.* A verifier can write the Cut Profile it asks about, and the size that comes
   back places the body on one step of its size run. With sizes one centimetre of chest apart and
-  an ease band as narrow, one answer at `result_only` is a tape measure. The document is valid,
-  and it works with the chest in `never_share`, since the measurement still counts towards the
-  answer (`04-privacy.md`, What a size gives away). No serialisation rule prevents this: only the
-  vault's right to refuse can, and it has to be used on the garment, not only on the number of
-  questions.
+  an ease band as narrow, one answer at `result_only` is a tape measure, and the document is
+  valid. A measurement the person lists in `never_share` counts only to a step about as wide as an
+  ordinary size, so no garment reads it finer than that (`04-privacy.md`, What a size gives away).
+  For the others no serialisation rule prevents this: only the vault's right to refuse can, and it
+  has to be used on the garment, not only on the number of questions.
 - *Triangulation by repeated queries.* With garments whose sizes look ordinary it takes more
   answers. Each one narrows the interval the one before left: two garments in 4 cm steps, offset
   by half a step, place a chest within 2 cm, and four within 1 cm.
 - *Scores.* From `explained` up each alternative carries a `score`, computed from the distances
   that level leaves out. Where a garment is compared at a single zone, the scores can give the
-  body measurement back, `never_share` or not.
+  body measurement back, or its step when it is in `never_share`.
 - *Metadata side channels.* `based_on` and `improve_by` describe the profile. A non-zero
   `brand_specific_history_signals` tells the verifier the person has bought this brand before, an
   `improve_by` entry naming `arm_length` reveals which measurements exist and how good they are,
@@ -89,14 +89,15 @@ launder guesses into facts. Per-source deletion.
 ## What it does not block, stated plainly
 
 What the answer itself says. A size narrows the body to what that size fits, and the author of the
-Cut Profile chooses how narrow that is, so a single answer can be enough. Query-rate abuse: a data
-model has no opinion about how often it is asked. Resistance to both depends on the vault's right to
-decline (`04-privacy.md`, `AC2`) and on how a vault chooses to use it, and this version does not say
-which garments to refuse (`05-open-questions.md`, question 12). The operator of a hosted vault.
-Anyone with legitimate access to the device. Coercion — portability means handing the profile over
-under pressure is easy, and a format cannot tell consent from duress. And signing (open question 6)
-cuts both ways: a signature that proves a profile came from a scanner also makes the stolen copy
-more valuable, because it is now authenticated.
+Cut Profile chooses how narrow that is, so a single answer can be enough, except for what the
+person lists in `never_share`. Query-rate abuse: a data model has no opinion about how often it is
+asked. Resistance to both depends on the vault's right to decline (`04-privacy.md`, `AC2`) and on
+how a vault chooses to use it, and this version does not say which garments to refuse
+(`05-open-questions.md`, question 12). The operator of a hosted vault. Anyone with legitimate
+access to the device. Coercion — portability means handing the profile over under pressure is easy,
+and a format cannot tell consent from duress. And signing (open question 6) cuts both ways: a
+signature that proves a profile came from a scanner also makes the stolen copy more valuable,
+because it is now authenticated.
 
 ## Requirements carried into v0.2
 

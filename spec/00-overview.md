@@ -95,7 +95,8 @@ One was found later, and the v0.2 schemas keep it:
 
 8. **Fit Profile, `disclosure_defaults.never_share`.** The description says that what is listed is
    excluded from all sharing. A listed measurement does not reach a report as a number, a judgement
-   or a name, and the size still depends on it (`04-privacy.md`, What a size gives away).
+   or a name, and the size still depends on it, to a step about as wide as an ordinary size
+   (`04-privacy.md`, What a size gives away).
 
 ## Reading order
 

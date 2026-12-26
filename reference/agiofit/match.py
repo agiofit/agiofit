@@ -8,6 +8,7 @@ things the person could add to make the next answer better.
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass, field, asdict
 from datetime import datetime, timedelta, timezone
@@ -17,6 +18,7 @@ from typing import Iterable
 from .checks import SCHEMA_VERSION, check_disclosure_defaults, check_numbers
 from .mapping import (
     ZONE_MAPPINGS,
+    BODY_KEY_BY_CATEGORY,
     MAPPED_ZONES,
     KNOWN_BODY_KEYS,
     HEMMED_ZONES,
@@ -82,6 +84,16 @@ AGE_DRIFT_CM_PER_YEAR = 1.0
 # that drift) next to the others, the curve along which a tape measurement of the usual
 # tolerance loses precision.
 LEARNED_STEP_CM = 1.5
+
+# How finely a body measurement the person listed in never_share counts towards an answer, in
+# centimetres of a chest: about an ordinary size. Every other measurement takes the same share of
+# it as its zone takes of any shift (offset_scale): 0.8 cm of a neck, 1 cm of a shoulder.
+PRIVATE_STEP_CM = 4.0
+PRIVATE_STEPS_CM: dict[str, float] = {
+    key: PRIVATE_STEP_CM * m.offset_scale
+    for m in ZONE_MAPPINGS
+    for key in {m.body_key} | {k for (_, zone), k in BODY_KEY_BY_CATEGORY.items() if zone == m.zone}
+}
 
 
 class UnsupportedSchemaVersion(ValueError):
@@ -410,6 +422,31 @@ def _years_since(stamp: object, now: datetime) -> int:
             f"The fit profile has a date this implementation cannot read: {stamp!r}."
         )
     return max(0, (now - then).days // 365)
+
+
+def _as_counted(body: dict, never: set[str]) -> dict:
+    """The body measurements as an answer counts them: those the person listed in never_share only
+    to the nearest step, and no surer than that.
+
+    What a report leaves out can still be read from the size, and from the scores of the
+    alternatives, by whoever wrote the garment: 81 sizes a centimetre apart placed a chest within
+    a centimetre. Counted to the step, every chest on the same one gets the same answer about any
+    garment, at any level, however many are asked about. Noise would not do: it averages out when
+    the question comes again. A measurement counted this way is known within half a step, so that
+    is the least its tolerance can be, and the answer is less sure for it.
+    """
+    counted = dict(body)
+    for key, step in PRIVATE_STEPS_CM.items():
+        measurement = body.get(key)
+        if measurement is None or not {"body", key} & never:
+            continue
+        counted[key] = {
+            **measurement,
+            "value": math.floor(_cm(measurement["value"], measurement["unit"]) / step + 0.5) * step,
+            "unit": "cm",
+            "tolerance": max(_body_tolerance_cm(measurement), step / 2),
+        }
+    return counted
 
 
 def _measurement_quality(measurement: dict, linear: bool, now: datetime) -> float:
@@ -1168,7 +1205,9 @@ def recommend(
     prod_tol_cm = _cm(prod_tol["value"], prod_tol["unit"])
     declared_ease = garment.get("intended_ease") or {}
 
-    body = ((profile.get("body") or {}).get("measurements")) or {}
+    body = _as_counted(
+        ((profile.get("body") or {}).get("measurements")) or {}, _never_shared(profile)
+    )
     unknown_measurements = _unknown_measurements(profile, body)
     history_offsets, history_n, brand_history_n, history_evidence = _history_offsets(
         profile, garment, now
@@ -1796,7 +1835,7 @@ def _withheld_zones(profile: dict, category: str) -> list[str]:
     never_share names measurement keys or whole layers. A zone is withheld when the body
     measurement it is compared against for this category is named, or when the whole body
     layer is: a trouser waist kept private takes the waist out of a pair of jeans, and leaves
-    the waist of a shirt where it is. The measurement still counts towards the answer: the
+    the waist of a shirt where it is. The measurement still counts, to a step (_as_counted): the
     computation happens where the profile lives, and what the list governs is what leaves it.
     """
     never = _never_shared(profile)

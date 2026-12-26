@@ -20,6 +20,8 @@ from agiofit import (
     ignored_keys,
     request_problems,
 )
+from agiofit.mapping import KNOWN_BODY_KEYS
+from agiofit.match import PRIVATE_STEPS_CM, _as_counted
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
@@ -1112,6 +1114,110 @@ def test_a_never_shared_measurement_leaves_no_trace_at_any_level(mature):
     # Where nothing is explained there is nothing to withhold, and nothing to announce.
     out = recommend(mature, trousers, disclosure_level="result_only").to_json()
     assert not any("at the person's request" in c for c in out["caveats"])
+
+
+def _chest(value, never=("chest_circumference",), unit="cm"):
+    """A profile that holds one chest, and keeps it private unless told otherwise."""
+    return {
+        "schema_version": "0.2.0",
+        "profile_id": "00000000-0000-4000-8000-000000000001",
+        "updated_at": "2026-12-26T00:00:00Z",
+        "units": {"length": unit},
+        "body": {
+            "measurements": {
+                "chest_circumference": {
+                    "value": value,
+                    "unit": unit,
+                    "source": "tape_measured",
+                    "confidence": 0.9,
+                    "observed_at": "2026-12-26T00:00:00Z",
+                }
+            }
+        },
+        "disclosure_defaults": {"never_share": list(never)},
+    }
+
+
+def _chest_only(category, widths, ease):
+    """A garment that publishes a chest and nothing else, one size for each width."""
+    return {
+        "schema_version": "0.2.0",
+        "cut_profile_id": "test-chest-only",
+        "category": category,
+        "size_system": "brand_specific",
+        "measurement_method": "flat_laid",
+        "critical_zones": ["chest"],
+        "intended_ease": {"chest": {"min": ease[0], "max": ease[1], "unit": "cm"}},
+        "provenance": {"published_by": "brand"},
+        "sizes": [
+            {
+                "size_label": str(index),
+                "finished_measurements": {"chest_width": {"value": width, "unit": "cm"}},
+            }
+            for index, width in enumerate(widths)
+        ],
+    }
+
+
+def test_a_never_shared_measurement_counts_only_to_the_step():
+    """A garment written for the purpose, 81 sizes a centimetre of chest apart, placed a chest
+    within a centimetre from the size alone; and on a jumper in five ordinary sizes the scores of
+    the alternatives placed it within millimetres. Both with the chest in never_share. Every
+    chest on one step now gets the same report, about either garment and at any level."""
+    moment = datetime(2026, 12, 26, tzinfo=timezone.utc)
+    crafted = _chest_only("shirts", [45 + i / 2 for i in range(81)], (10, 11))
+    jumper = _chest_only("knitwear", [50, 53, 56, 59, 62], (8, 14))
+    on_one_step = (98, 98.7, 99.9, 100, 101.3, 101.99)
+
+    def reports(garment, level, never):
+        return {
+            json.dumps(
+                recommend(_chest(value, never), garment, level, moment).to_json(), sort_keys=True
+            )
+            for value in on_one_step
+        }
+
+    for garment, level in (
+        (crafted, "result_only"),
+        (jumper, "explained"),
+        (crafted, "full"),
+        (jumper, "full"),
+    ):
+        assert len(reports(garment, level, ["chest_circumference"])) == 1, level
+        assert len(reports(garment, level, ["body"])) == 1, level
+        assert len(reports(garment, level, [])) > 1, "the garment tells these chests apart"
+
+    # The next step is another answer, or the measurement would count for nothing.
+    sizes = {
+        recommend(_chest(value), crafted, "result_only", moment).recommended_size
+        for value in (101.99, 102)
+    }
+    assert len(sizes) == 2
+
+
+def test_a_measurement_counted_to_the_step_is_no_surer_than_the_step():
+    """Known within half a step, and the answer is less sure for it: the wider tolerance is the
+    one that counts, the step's or the measurement's own. Every measurement the answer reads has
+    a step, the unit it was written in does not change it, and the profile is left as it was."""
+    assert set(PRIVATE_STEPS_CM) == KNOWN_BODY_KEYS
+
+    jumper = _chest_only("knitwear", [50, 53, 56, 59, 62], (8, 14))
+    kept, given = _chest(100), _chest(100, never=())
+    assert recommend(kept, jumper).recommended_size == recommend(given, jumper).recommended_size
+    assert recommend(kept, jumper).confidence < recommend(given, jumper).confidence
+
+    def counted(profile):
+        never = set(profile["disclosure_defaults"]["never_share"])
+        return _as_counted(profile["body"]["measurements"], never)["chest_circumference"]
+
+    assert (counted(kept)["value"], counted(kept)["tolerance"]) == (100, 2)
+    assert counted(given) == given["body"]["measurements"]["chest_circumference"]
+    vague = _chest(100)
+    vague["body"]["measurements"]["chest_circumference"]["tolerance"] = 5
+    assert counted(vague)["tolerance"] == 5
+    inches = counted(_chest(39.0, unit="in"))  # 99.06 cm
+    assert (inches["value"], inches["unit"], inches["tolerance"]) == (100, "cm", 2)
+    assert kept == _chest(100)
 
 
 def test_never_sharing_the_body_layer_withholds_every_zone(mature, shirt):
@@ -2219,7 +2325,7 @@ def test_a_layer_in_never_share_leaves_its_counts_out(mature, shirt):
     the person had made in this category, and how many of this brand. A layer the person lists
     leaves its counts out of based_on, at every level, rather than give them as zero, which
     would say that nothing of the kind was used, and a measurement listed alone is not counted.
-    The answer is computed the same: what the list governs is what leaves."""
+    Preferences and history count towards the answer as before: the list governs what leaves."""
     import copy
 
     plain = recommend(mature, shirt)
@@ -2234,10 +2340,11 @@ def test_a_layer_in_never_share_leaves_its_counts_out(mature, shirt):
         profile["disclosure_defaults"]["never_share"] = [layer]
         for level in ("result_only", "explained", "scoped", "full"):
             report = recommend(profile, shirt, disclosure_level=level)
-            assert (report.recommended_size, report.confidence) == (
-                plain.recommended_size,
-                plain.confidence,
-            )
+            if layer != "body":  # a body kept private counts to the step, as tested below
+                assert (report.recommended_size, report.confidence) == (
+                    plain.recommended_size,
+                    plain.confidence,
+                )
             left = {key: value for key, value in counts.items() if key not in keys}
             assert report.based_on == left, (layer, level)
             shown = None if level == "result_only" else left
@@ -2308,6 +2415,12 @@ def test_a_layer_in_never_share_is_not_told_through_the_reasoning(mature, cold, 
     kept_back = "Some of the reasoning is not given here, at the person's request."
     zones = "Some zones are not explained here, at the person's request."
     for layer, profile, told in cases:
+        if layer == "body" and "body" in profile:
+            # Listed, the body counts to the step. Compared with the same steps written down as
+            # measurements, so that what is tested is what the report says.
+            profile = copy.deepcopy(profile)
+            measurements = _as_counted(profile["body"]["measurements"], {"body"})
+            profile["body"]["measurements"] = measurements
         said = _said(recommend(profile, shirt, disclosure_level="full").to_json())
         assert any(told in sentence.lower() for sentence in said), told
         listed = copy.deepcopy(profile)

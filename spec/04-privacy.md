@@ -33,10 +33,14 @@ list governs is what leaves it. The reference implementation leaves such a zone 
 explanation altogether and, from `explained` up, says in `caveats` that some zones were
 withheld at the person's request.
 
-The list does not govern what the size says by itself. The size still depends on the measurement,
-and a Cut Profile can be written so that one size places it within a centimetre (What a size gives
-away, below). A person who wants an answer that owes nothing to a measurement has to keep it out
-of the profile the match is computed from.
+The size still depends on a measurement the person lists and, counted as it is, a Cut Profile can
+be written so that one size places it within a centimetre (What a size gives away, below). An
+implementation SHOULD therefore count such a measurement only to a step about as wide as an
+ordinary size, on a fixed scale, and as no surer than that. The reference implementation counts a
+chest, a waist or a hip to the nearest 4 cm, a thigh to 2, a shoulder, an arm or an inseam to 1 and
+a neck to 0.8: two profiles that differ only within a step get the same report about any garment,
+at any level. A person who wants an answer that owes nothing to a measurement has to keep it out of
+the profile the match is computed from.
 
 The schema of this version takes any string in `never_share`, so an entry that names nothing,
 `chest` for `chest_circumference`, is valid and keeps nothing back. An implementation that computes
@@ -53,10 +57,10 @@ A report MUST NOT include a caveat, a note or a suggestion that speaks about a l
 lists, and MUST leave out of its alternatives a size set aside for a reason that layer gives: with
 its score, the size would say that it was set aside. The same holds for a reason that rests only on
 a measurement the person lists: "too tight where it cannot be let out", said of each size of a
-garment whose one critical zone is the chest, is a judgement of the chest. The answer is computed
-the same. From `explained` up the reference implementation says in `caveats` that part of the
-reasoning was kept back at the person's request; at `result_only` it says nothing, since that would
-only tell the verifier that the person keeps something to themselves.
+garment whose one critical zone is the chest, is a judgement of the chest. Keeping the reason back
+does not change the answer. From `explained` up the reference implementation says in `caveats` that
+part of the reasoning was kept back at the person's request; at `result_only` it says nothing,
+since that would only tell the verifier that the person keeps something to themselves.
 
 When the person lists `preferences` or `history`, a report MUST NOT include the band of any zone,
 at any level: taken out only where it moved, it would say where it moved.
@@ -245,10 +249,16 @@ zones, they narrow it to several centimetres.
 A preference or a past purchase that moves an ease band moves these results by as much, and the
 verifier is not told. That blurs them for a person who has either, and protects nobody else.
 
-`never_share` stops neither, since the measurement still counts towards the answer. No rule of
-serialisation stops the first, because a size that said nothing about the body would be no answer.
-What stands against it is the vault's right to decline (`AC2`). Answering at a lower level is no
-help: `result_only` is the lowest, and it carries the size.
+A measurement in `never_share` that counts only to a step bounds both, whatever the garment and
+however many are asked about: the report says which step, about what buying a garment of an
+ordinary size would, and nothing finer. The price is an answer that is a little less sure, and now
+and then another size. Noise would not do in its place, since it averages out when the question
+comes again.
+
+Nothing bounds them for a measurement the person does not list. No rule of serialisation stops the
+first, because a size that said nothing about the body would be no answer. What stands against it
+is the vault's right to decline (`AC2`). Answering at a lower level is no help: `result_only` is
+the lowest, and it carries the size.
 
 ## Regulatory notes
 

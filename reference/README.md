@@ -89,12 +89,12 @@ The disclosure level is held to the same standard: a level this implementation d
 is refused rather than serialised, and when no level is requested the person's `default_level`
 applies, falling back to `result_only`. A measurement the person lists in `never_share` never
 leaves, as a number, as a judgement or by name, at any level, though it still counts towards the
-answer. The size therefore still depends on it, and so do the scores of the alternatives from
-`explained` up: a garment made up for the purpose can read it off the size alone
-(`spec/04-privacy.md`, What a size gives away). An entry there that names nothing, `chest` for
-`chest_circumference`, stops the answer, and so does a misspelled key where `never_share` should
-be: read past, either would keep nothing back, and the report could not say so without telling the
-verifier.
+answer, to a step about a size wide: the nearest 4 cm for a chest. A garment made up for the
+purpose can read a measurement off the size alone, and the scores of the alternatives can give it
+back. Of a listed one they give the step, and nothing finer (`spec/04-privacy.md`, What a size
+gives away). An entry there that names nothing, `chest` for `chest_circumference`, stops the
+answer, and so does a misspelled key where `never_share` should be: read past, either would keep
+nothing back, and the report could not say so without telling the verifier.
 
 History is read at the resolution it was written: a return that says where the garment was
 wrong corrects those zones, whatever it was returned for, and only a return that says too small or

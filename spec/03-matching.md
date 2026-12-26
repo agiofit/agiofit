@@ -263,7 +263,8 @@ long are left out here too, and so is a zone judged on a generic band.
 Each of these reasons is kept back from a report when it speaks about a layer the person lists in
 `never_share` (`04-privacy.md`): the sizes are judged against the body, a constraint is a
 preference, and a size already returned is history. The same holds when it rests only on a
-measurement the person lists there. The answer stays the same, and the verifier is not told why.
+measurement the person lists there. Keeping the reason back does not change the answer, and the
+verifier is not told why.
 
 With no size named, `confidence` says how sure the producer is of the comparison that led there,
 not of a size, and `caveats` says why, unless the reason speaks about something the person keeps to
