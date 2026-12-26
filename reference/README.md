@@ -12,13 +12,29 @@ site is <https://agiofit.org>. The specification is a draft: breaking changes ar
 
 ```bash
 pip install agiofit
+```
+
+To try it, download an example profile and an example shirt, and compare them. In Windows
+PowerShell, write `curl.exe` instead of `curl`:
+
+```bash
+curl -O https://raw.githubusercontent.com/agiofit/agiofit/main/examples/profile-mature.json
+curl -O https://raw.githubusercontent.com/agiofit/agiofit/main/examples/cut-shirt.json
+python -m agiofit.cli profile-mature.json cut-shirt.json explained
+```
+
+What is printed is the Match Report and nothing else; `python -m agiofit.cli` with no arguments
+says how to call it.
+
+With files of your own the command is the same. The builders on the site write them in the browser
+and upload nothing:
+
+```bash
 python -m agiofit.cli fit-profile.json shirts.cut-profile.json explained
 ```
 
 The second file is named after the kind of garment: `shirts`, `tops`, `knitwear`, `trousers` or
-`jeans`. The two can come from the builders on the site, which write them in the browser and upload
-nothing, or from the `examples` folder of the repository. What is printed is the Match Report and
-nothing else; `python -m agiofit.cli` with no arguments says how to call it.
+`jeans`.
 
 ## From a clone of the repository
 

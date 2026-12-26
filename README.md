@@ -87,37 +87,45 @@ one step that needs Python: with the reference implementation installed as below
 python -m agiofit.cli fit-profile.json shirts.cut-profile.json explained
 ```
 
-**With Python.**
+**With Python,** 3.10 or later. Install the package, download an example profile and an example
+shirt, and compare them:
 
 ```bash
 pip install agiofit
+curl -O https://raw.githubusercontent.com/agiofit/agiofit/main/examples/profile-mature.json
+curl -O https://raw.githubusercontent.com/agiofit/agiofit/main/examples/cut-shirt.json
+python -m agiofit.cli profile-mature.json cut-shirt.json explained
 ```
 
-That is all comparing two files needs. To run the examples, or to work on the code, install it
-from a clone of the repository instead:
+What is printed is a Match Report: it recommends size 41 and gives a judgement for each zone. The
+example profile asks for `result_only` unless told otherwise, so the command names `explained` to
+show the per-zone reasoning.
 
-```bash
-cd reference
-pip install -e .
-python -m agiofit.cli ../examples/profile-mature.json ../examples/cut-shirt.json explained
-```
+In Windows PowerShell, write `curl.exe` instead of `curl`. If `pip` refuses to install outside a
+virtual environment, make one first: `python3 -m venv .venv`, then `. .venv/bin/activate`.
 
-The example profile asks for `result_only` unless told otherwise, so the command names
-`explained` to show the per-zone reasoning.
-
-Or from Python:
+The same from Python, in the folder with the two files:
 
 ```python
 from agiofit import load_fit_profile, load_cut_profile, recommend
 
-profile = load_fit_profile("examples/profile-mature.json")
-garment = load_cut_profile("examples/cut-shirt.json")
+profile = load_fit_profile("profile-mature.json")
+garment = load_cut_profile("cut-shirt.json")
 report = recommend(profile, garment)
 
 print(report.recommended_size, report.confidence)
 for line in report.explanation:
     ease = "" if line.ease_cm is None else f" (ease {line.ease_cm:+.1f} cm)"
     print(f"  {line.zone}: {line.assessment}{ease}")
+```
+
+**To work on the code** or run the tests, install it from a clone of the repository instead:
+
+```bash
+git clone https://github.com/agiofit/agiofit
+cd agiofit/reference
+pip install -e ".[dev]"
+pytest
 ```
 
 ## Repository layout
