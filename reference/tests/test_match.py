@@ -528,6 +528,47 @@ def test_a_repeated_size_label_is_declared(mature, shirt):
     assert any("same label" in c and twin["size_label"] in c for c in caveats)
 
 
+def test_a_repeated_label_is_told_as_a_person_reads_it(mature, cold, shirt):
+    """ " 41 " next to "41" is one label to whoever reads the answer, and so is "l" next to "L".
+    The history was already read so; the check for repeated labels compared them letter by letter
+    and said nothing. A cold start names a label too, and never said it."""
+    import copy
+
+    for first, second in (("41", " 41 "), ("L", "l")):
+        garment = copy.deepcopy(shirt)
+        garment["sizes"][2]["size_label"] = first
+        twin = copy.deepcopy(garment["sizes"][2])
+        twin["size_label"] = second
+        twin["finished_measurements"]["chest_width"]["value"] += 6.0
+        garment["sizes"].append(twin)
+
+        for profile in (mature, cold):
+            caveats = recommend(profile, garment).to_json()["caveats"]
+            told = [c for c in caveats if "same label" in c]
+            assert len(told) == 1 and told[0].endswith(f"single size: {first}.")
+
+
+def test_a_size_written_twice_counts_once(mature, cold, shirt):
+    """The same size listed again, by mistake or once for each colour, is not another size to be
+    mistaken for: the answer stays what it was, its confidence included, and there is nothing to
+    warn about. Between the two, the one in stock is the one compared."""
+    import copy
+
+    for label in ("41", " 41 "):
+        for availability in ("in_stock", "out_of_stock"):
+            for at in (0, 2, 4):
+                garment = copy.deepcopy(shirt)
+                twin = copy.deepcopy(garment["sizes"][2])
+                twin.update(size_label=label, availability=availability, gtins=["4006381333931"])
+                garment["sizes"].insert(at, twin)
+                for profile in (mature, cold):
+                    was = recommend(profile, shirt, "full", now=TODAY).to_json()
+                    out = recommend(profile, garment, "full", now=TODAY).to_json()
+                    assert out["recommended_size"].strip() == was.pop("recommended_size")
+                    out.pop("recommended_size")
+                    assert out == was
+
+
 def test_an_empty_garment_is_not_blamed_on_the_profile(mature, shirt):
     # Both sides empty land in the same cold-start branch, but only one of the two
     # readers can act. Telling someone with a full profile to go and measure
@@ -1543,6 +1584,131 @@ def test_a_size_that_does_not_fit_elsewhere_is_named_only_as_the_closest(mature,
     assert waist.assessment == "too_loose"
     assert report.confidence > 0.40
     assert not any("not one that fits" in c for c in report.to_json()["caveats"])
+
+
+NOT_CLOSER = "no size of this garment comes closer there"
+
+
+def _measured(**values):
+    """A profile with these body measurements, taken with a tape, and nothing else."""
+    return {
+        "schema_version": "0.2.0",
+        "profile_id": "0b8a7d3e-5f0c-4a7e-9a35-2f1f6c1f0a11",
+        "updated_at": "2026-08-01T09:00:00Z",
+        "units": {"length": "cm"},
+        "body": {
+            "measurements": {
+                key: {
+                    "value": value,
+                    "unit": "cm",
+                    "source": "tape_measured",
+                    "observed_at": "2026-08-01T09:00:00Z",
+                }
+                for key, value in values.items()
+            }
+        },
+    }
+
+
+SLIGHT = dict(
+    neck_circumference=36,
+    shoulder_width=40,
+    chest_circumference=88,
+    waist_circumference=74,
+    arm_length=58,
+)
+
+
+def test_the_end_of_the_range_is_said_when_it_does_not_quite_fit(mature, shirt):
+    """The smallest shirt is roomy at the collar and at the shoulders for a slight person, and
+    used to come out at 0.88 with nothing said, surer than the shirt that fits the mature
+    profile. It is still the size to name and the choice is as sure, so the confidence stays;
+    what the reader is owed, at every level, is that the garment is made in nothing closer. The
+    zone is not named, and a report that keeps those measurements back keeps the sentence back."""
+    import copy
+
+    slight = _measured(**SLIGHT)
+    for level in ("result_only", "explained", "scoped", "full"):
+        out = recommend(slight, shirt, level, now=TODAY).to_json()
+        assert (out["recommended_size"], out["confidence"]) == ("39", 0.88)
+        said = [c for c in out["caveats"] if NOT_CLOSER in c]
+        assert len(said) == 1
+        assert not any(zone in said[0] for zone in ("neck", "shoulder"))
+
+    large = _measured(**dict(SLIGHT, neck_circumference=42.5, shoulder_width=48,
+                             chest_circumference=106, waist_circumference=96, arm_length=64))
+    report = recommend(large, shirt, "explained", now=TODAY)
+    assert report.recommended_size == "42"
+    assert {x.assessment for x in report.explanation if x.critical} == {"snug"}
+    assert any(NOT_CLOSER in c for c in report.to_json()["caveats"])
+
+    # only one shirt to be had, as second hand
+    single = dict(shirt, sizes=[copy.deepcopy(shirt["sizes"][0])])
+    assert any(NOT_CLOSER in c for c in recommend(slight, single, now=TODAY).to_json()["caveats"])
+
+    for kept in (["neck_circumference", "shoulder_width"], ["body"]):
+        private = dict(slight, disclosure_defaults={"never_share": kept})
+        report = recommend(private, shirt, "explained", now=TODAY)
+        assert any(NOT_CLOSER in c for c in report.caveats)
+        assert not any(NOT_CLOSER in c for c in report.to_json()["caveats"])
+
+    assert not any(NOT_CLOSER in c for c in recommend(mature, shirt, now=TODAY).caveats)
+
+
+def test_the_end_of_the_range_is_not_said_when_it_is_not_so(shirt):
+    """Another size would be closer at the roomy collar and was passed over for the shoulders;
+    a flaw this person has kept a shirt despite; a zone nobody gave an ease for; a size already
+    called wrong, which has a sentence of its own."""
+    # a small collar on wide shoulders: the 39 would be closer at the neck
+    wide = _measured(**dict(SLIGHT, neck_circumference=38, shoulder_width=46,
+                            chest_circumference=98, waist_circumference=86, arm_length=62))
+    report = recommend(wide, shirt, "explained", now=TODAY)
+    neck = next(x for x in report.explanation if x.zone == "neck")
+    assert neck.assessment == "roomy" and report.recommended_size != "39"
+    assert not any(NOT_CLOSER in c for c in report.caveats)
+
+    kept = dict(
+        _measured(**SLIGHT),
+        history=[
+            {
+                "occurred_at": "2026-06-01T00:00:00Z",
+                "garment_ref": {"brand": "Altra Marca", "category": "shirts", "size_label": "39"},
+                "outcome": "kept",
+                "zone_feedback": [
+                    {"zone": "neck", "verdict": "roomy"},
+                    {"zone": "shoulders", "verdict": "roomy"},
+                ],
+                "kept_despite": ["neck", "shoulders"],
+                "source": "user",
+            }
+        ],
+    )
+    report = recommend(kept, shirt, "explained", now=TODAY)
+    assert {x.assessment for x in report.explanation if x.critical} == {"roomy"}
+    assert not any(NOT_CLOSER in c for c in report.caveats)
+
+    skirt = {
+        "schema_version": "0.2.0",
+        "cut_profile_id": "gonna",
+        "category": "skirts",
+        "measurement_method": "flat_laid",
+        "critical_zones": ["waist"],
+        "fabric": {"stretch_class": "none"},
+        "production_tolerance": {"value": 1, "unit": "cm"},
+        "sizes": [
+            {
+                "size_label": "M",
+                "finished_measurements": {"waist_width": {"value": 38, "unit": "cm"}},
+            }
+        ],
+    }
+    report = recommend(_measured(waist_circumference=74), skirt, "explained", now=TODAY)
+    assert not any(NOT_CLOSER in c for c in report.caveats)
+
+    tiny = _measured(**dict(SLIGHT, neck_circumference=34, shoulder_width=38))
+    caveats = recommend(tiny, shirt, now=TODAY).caveats
+    assert any("not one that fits" in c for c in caveats)
+    assert not any(NOT_CLOSER in c for c in caveats)
 
 
 def _constraint(profile, zone, preference, **fields):

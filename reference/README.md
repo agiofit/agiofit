@@ -127,7 +127,8 @@ The same outcome written twice counts once. On a girth a recent outcome outweigh
 history that has aged as a whole leaves the bands where they were and makes the answer less sure.
 
 A size label is read the way a person reads it: spaces and capitals do not make another label,
-and a size system written inside one is not guessed.
+and a size system written inside one is not guessed. A size listed twice with the same measurements
+counts once, and one label on two different sets of measurements is said.
 
 A reference to a Cut Profile is read without the spaces around it. Its capitals count, since an
 identifier may be a URL.
@@ -144,7 +145,9 @@ centimetre is a whole size, a relaxed fit is about a size larger, not four.
 A size is held to its own explanation: one too tight where a seam cannot be let out is not
 recommended, and any other that is too tight or too loose somewhere is named as the closest there
 is, no surer than a cold start, unless the person has already kept a garment despite that flaw. A
-leg that is too long is not held against a size, since a hem shortens it.
+leg that is too long is not held against a size, since a hem shortens it. One that is only somewhat
+tight or loose at a zone that decides the fit is as sure as before, but where the garment is made
+in nothing closer the answer says so.
 
 A size that leaves out a critical zone another size publishes is not a candidate, and a size
 already returned for this garment never is, with measurements or without.

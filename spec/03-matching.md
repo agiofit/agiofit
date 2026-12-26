@@ -121,6 +121,11 @@ leaves out is the garment's and not the person's. Where no size publishes a crit
 zone counts. The size set aside might have been the better one, so beside it the margin between the
 best size and the next adds nothing to the confidence.
 
+An entry of `sizes` whose label reads like another's, spaces and capitals aside, and whose
+measurements are the same is the same size written twice, and counts once. With other measurements
+it is another garment under the same label, and `caveats` says that the label does not identify a
+single size.
+
 Every tolerance is read in the unit of its own measurement, and on the same girth: the tolerance
 of a flat-laid width is doubled with the width. A body measurement that declares none is not taken
 as exact: the reference assumes the wide end of what its kind of measurement usually carries,
@@ -248,6 +253,12 @@ tight, or too loose where it rules out loose, is not a candidate either. A relax
 rules out tight, a fitted or very fitted one loose, and a regular fit both. A garment the person
 kept despite such a flaw does not excuse it: the constraint is what they say now. Inferred from
 history, or with no `strength` written, a preference is a taste, and only moves the ease band.
+
+A size judged only snug or roomy is no less sure either, but the person may be at the end of what
+the garment is made in, and the choice among its sizes is then at its surest. Where that happens at
+a critical zone, and no other size of the garment comes closer there, `caveats` says so at every
+level, without naming the zone. A flaw the person has kept a garment despite and a leg that is too
+long are left out here too, and so is a zone judged on a generic band.
 
 Each of these reasons is kept back from a report when it speaks about a layer the person lists in
 `never_share` (`04-privacy.md`): the sizes are judged against the body, a constraint is a

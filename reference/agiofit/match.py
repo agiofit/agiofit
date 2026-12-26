@@ -42,6 +42,9 @@ CRITICAL_WEIGHT = 3.0
 # there is, a starting point like a guess from labels, not an answer.
 COLD_START_CEILING = 0.40
 
+# The confidence below which no size is named.
+NAMED_FROM = 0.25
+
 # The tolerance a body measurement is taken to have when the profile leaves it out: the wide end
 # of what that kind of measurement usually carries, 1.5 cm for an instrument and 3 cm for anything
 # else. A missing tolerance used to count as half a centimetre, the strictest in any profile, so
@@ -679,6 +682,54 @@ def _label_key(label: object) -> str | None:
     return " ".join(str(label).split()).casefold()
 
 
+def _distinct_sizes(garment: dict) -> dict:
+    """The garment with a size written twice counted once.
+
+    Two entries are one size when their labels read alike, as _label_key reads them, and their
+    measurements are the same: a size repeated by mistake, or once for each colour. The second
+    used to stand next to the first as if it were another size to be mistaken for, and took the
+    margin, and with it some confidence, from an answer nothing was wrong with. Of the two, one
+    that is in stock is kept. Entries that read alike and are measured differently are two
+    garments under one label: both stay, and the report says so.
+    """
+    kept: list[dict] = []
+    for size in garment.get("sizes", []):
+        for index, other in enumerate(kept):
+            if _label_key(size["size_label"]) == _label_key(other["size_label"]) and size.get(
+                "finished_measurements"
+            ) == other.get("finished_measurements"):
+                if other.get("availability") == "out_of_stock":
+                    kept[index] = size
+                break
+        else:
+            kept.append(size)
+    return dict(garment, sizes=kept)
+
+
+def _one_label_for_two(garment: dict) -> list[str]:
+    """The caveat for a label that stands for more than one size, or nothing.
+
+    The answer names a label, so a label standing for two different garments makes the answer
+    unusable however good the arithmetic behind it was, and however little of it there was: a cold
+    start names a label too. Labels are told apart as _label_key reads them, and each is named
+    once, as it is first written.
+    """
+    first: dict[str | None, str] = {}
+    repeated: set[str] = set()
+    for size in garment.get("sizes", []):
+        key = _label_key(size["size_label"])
+        if key in first:
+            repeated.add(first[key])
+        else:
+            first[key] = str(size["size_label"]).strip()
+    if not repeated:
+        return []
+    return [
+        "The garment lists more than one size under the same label, so the "
+        "recommendation does not identify a single size: " + ", ".join(sorted(repeated)) + "."
+    ]
+
+
 def _reference_key(reference: object) -> str | None:
     """A reference to a Cut Profile as it is meant, to join a past purchase to this garment.
 
@@ -938,6 +989,47 @@ def _clearly_wrong(
     ]
 
 
+def _no_size_closer(
+    best: _Candidate,
+    compared: list[_Candidate],
+    tolerated: dict[str, set[str]],
+    supposed: set[str],
+    category: str,
+) -> list[str]:
+    """The critical zones where a size is snug or roomy and no size of the garment comes closer.
+
+    Snug and roomy are no reason to doubt a size: where another size would do better at that zone,
+    this one was chosen for how it does at the others. Where none would, the person is at the end
+    of what the garment is made in, and nothing said so: the smallest shirt, four centimetres
+    roomy at the collar, came out at 0.88, surer than a shirt that fitted, because no other size
+    came near it. Every size measured at the zone is looked at, the ones that were not candidates
+    too, since what is said is about the garment.
+
+    Left out, as elsewhere: a flaw the person has kept a garment despite, a leg that is too long,
+    and a zone judged on the generic band, which was chosen for no garment in particular.
+    """
+    zones = []
+    for line in best.lines:
+        if not line.critical or line.assessment not in ("snug", "roomy"):
+            continue
+        direction = FLAW_DIRECTION[line.assessment]
+        if direction in tolerated.get(line.zone, ()):
+            continue
+        if direction == "loose" and line.zone in HEMMED_ZONES:
+            continue
+        if line.zone in supposed and not has_default_ease(category, line.zone):
+            continue
+        eases = [
+            other.ease_cm
+            for size in compared
+            for other in size.lines
+            if other.zone == line.zone and other.ease_cm is not None
+        ]
+        if line.ease_cm == (min(eases) if direction == "loose" else max(eases)):
+            zones.append(line.zone)
+    return zones
+
+
 def _cannot_be_let_out(
     lines: list[ExplanationLine], tolerated: dict[str, set[str]], guessed: dict[str, str]
 ) -> bool:
@@ -1044,6 +1136,7 @@ def recommend(
     disclosure_level = _disclosure_level(profile, disclosure_level)
     check_numbers(profile, garment)
     _check_dates(profile)
+    garment = _distinct_sizes(garment)
     withheld_zones = _withheld_zones(profile, garment.get("category", ""))
     # What the report says about a layer the person listed whole in never_share stays on the
     # report, for the person, and to_json keeps it from the verifier. With the history listed,
@@ -1267,6 +1360,7 @@ def recommend(
         scored.append(_Candidate(score, label, lines, guessed, incomplete))
 
     scored.sort(key=lambda c: -c.score)
+    measured = scored
 
     # A history entry pointing at this very document is not evidence about a
     # similar garment: it is this garment, already worn by this person. Where the
@@ -1365,6 +1459,7 @@ def recommend(
                 # purchases behind it, and that count stays out of a result_only answer.
                 + ([] if label else notes)
                 + version_notes
+                + _one_label_for_two(garment)
             ),
             improve_by=_improvements(body, profile, garment),
             computed_at=computed_at,
@@ -1439,6 +1534,17 @@ def recommend(
                     doubts,
                 )
             )
+        elif confidence >= NAMED_FROM and (
+            at_the_end := _no_size_closer(best, measured, tolerated, supposed_bands, category)
+        ):
+            # The confidence stays: it says how sure the choice among these sizes is, and it is.
+            caveats.append(
+                about_zones(
+                    "The recommended size is somewhat tight or loose at a zone that decides the "
+                    "fit, and no size of this garment comes closer there.",
+                    at_the_end,
+                )
+            )
 
     if supposed_bands:
         caveats.append(
@@ -1452,22 +1558,7 @@ def recommend(
         )
     if assumed_tolerance:
         caveats.append("The garment does not declare a production tolerance, so 1 cm was assumed.")
-    duplicate_labels = sorted(
-        {
-            size["size_label"]
-            for size in garment.get("sizes", [])
-            if [s["size_label"] for s in garment["sizes"]].count(size["size_label"]) > 1
-        }
-    )
-    if duplicate_labels:
-        # The answer names a label, so a label standing for two different garments
-        # makes the answer unusable however good the arithmetic behind it was.
-        caveats.append(
-            "The garment lists more than one size under the same label, so the "
-            "recommendation does not identify a single size: "
-            + ", ".join(duplicate_labels)
-            + "."
-        )
+    caveats += _one_label_for_two(garment)
     if reversed_ease_zones:
         caveats.append(
             "The garment declares an intended ease whose minimum exceeds its maximum, "
@@ -1591,7 +1682,7 @@ def recommend(
         # The reason has just been given, and "not enough signal" would be false next to it.
         recommended = None
     else:
-        recommended = best.label if confidence >= 0.25 else None
+        recommended = best.label if confidence >= NAMED_FROM else None
         if recommended is None:
             caveats.append(
                 "Not enough signal to name a size. Returning alternatives only, deliberately."
