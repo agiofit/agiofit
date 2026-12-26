@@ -15,6 +15,8 @@ Business say how the garment is actually cut, so that the person's own side can 
 2. The match is computed where the person's **Fit Profile** is kept.
 3. The person buys a size. The Business receives what it receives today: the chosen variant.
 
+A [demo](https://agiofit.org/ucp/) shows these steps in the browser, with a made-up shop and agent.
+
 The extension has no field for a measurement of the person, for a size recommendation or for a
 confidence. It adds nothing to any request: what it defines travels only from the Business.
 
