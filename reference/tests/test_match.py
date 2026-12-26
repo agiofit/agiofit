@@ -12,9 +12,12 @@ from agiofit import (
     recommend,
     UnknownDisclosureLevel,
     UnreadableDate,
+    UnreadableDisclosureDefaults,
+    UnreadableNumber,
     UnsupportedSchemaVersion,
     answer,
     effective_level,
+    ignored_keys,
     request_problems,
 )
 
@@ -1672,6 +1675,237 @@ def test_a_date_that_cannot_be_read_stops_the_answer(mature, shirt):
 
     unread = dict(copy.deepcopy(mature), updated_at="yesterday")
     assert recommend(unread, shirt).confidence == recommend(mature, shirt).confidence
+
+
+# --------------------------------------------------------------------- files nobody validated
+
+
+def test_a_profile_that_misnames_what_it_keeps_private_gets_no_answer(
+    mature, shirt, request_for_shirt
+):
+    """never_share: ["chest"] is valid and names nothing, since the measurement is
+    chest_circumference. The judgement of the chest left from explained up, its ease from scoped,
+    and 116 cm of shirt less 16 of ease is the 100 cm the person had asked to keep. No report can
+    warn of it without telling the verifier, so the answer stops and says why to whoever holds
+    the profile. An entry written another way, a misspelled key, and a misspelled
+    disclosure_defaults fail the same way, at every level and for a request too."""
+    import copy
+
+    def keeping(*entries):
+        profile = copy.deepcopy(mature)
+        profile["disclosure_defaults"]["never_share"] = list(entries)
+        return profile
+
+    refused = [
+        (keeping(entry), re.escape(repr(entry)))
+        for entry in ("chest", "Body", "Chest_Circumference", "chest_circumference ", "", 7, None)
+    ]
+    refused.append((keeping("hip_circumference", "torace"), "'torace'"))
+    text = copy.deepcopy(mature)
+    text["disclosure_defaults"]["never_share"] = "chest_circumference"
+    refused.append((text, "not a list"))
+    past = copy.deepcopy(mature)
+    past["disclosure_defaults"]["never_shared"] = ["chest_circumference"]
+    refused.append((past, "never_shared"))
+    refused.append((dict(copy.deepcopy(mature), disclosure_defaults=["body"]), "not an object"))
+    renamed = copy.deepcopy(mature)
+    renamed["disclosure_default"] = renamed.pop("disclosure_defaults")
+    refused.append((renamed, "disclosure_default is not a key"))
+
+    for profile, said in refused:
+        for level in (None, "result_only", "explained", "scoped", "full"):
+            with pytest.raises(UnreadableDisclosureDefaults, match=said):
+                recommend(profile, shirt, disclosure_level=level)
+        with pytest.raises(UnreadableDisclosureDefaults, match=said):
+            answer(profile, shirt, request_for_shirt, authorised=True)
+        assert answer(profile, shirt, request_for_shirt) is None
+
+    # A layer, a measurement not taken yet, one the profile holds under a name of its own, and an
+    # extension are all things a person can mean.
+    held = keeping("body", "history", "trouser_waist_circumference", "chst", "x_wrist")
+    held["body"]["measurements"]["chst"] = dict(held["body"]["measurements"]["inseam"])
+    assert recommend(held, shirt).recommended_size == "41"
+
+    # A later patch may add a key at the top, and this code reads past it. Not in what it says
+    # about sharing, where a key read past is a wish not kept.
+    later = dict(copy.deepcopy(mature), schema_version="0.2.4", wardrobe=[])
+    assert recommend(later, shirt).recommended_size == "41"
+    later["disclosure_defaults"]["never_shared"] = ["body"]
+    with pytest.raises(UnreadableDisclosureDefaults):
+        recommend(later, shirt)
+
+
+def test_a_number_the_schema_refuses_stops_the_answer(mature, shirt):
+    """A confidence of 5 on every measurement took the answer from 0.84 to 1.00, a chest written
+    in "inches" was read in centimetres, and a negative tolerance changed the answer without a
+    word. The schemas refuse all three, but a file nobody validated reached the calculation. The
+    limits here are written by hand, so each is held to the schema's own verdict."""
+    import copy
+
+    jsonschema = pytest.importorskip("jsonschema")
+    schemas = {
+        kind: jsonschema.Draft202012Validator(
+            json.loads((SCHEMAS / f"{kind}.schema.json").read_text(encoding="utf-8"))
+        )
+        for kind in ("fit-profile", "cut-profile")
+    }
+    chest = ("body", "measurements", "chest_circumference")
+    width = ("sizes", 2, "finished_measurements", "chest_width")
+    fields = [
+        ("fit-profile", (*chest, "value")),
+        ("fit-profile", (*chest, "confidence")),
+        ("fit-profile", (*chest, "tolerance")),
+        ("fit-profile", (*chest, "unit")),
+        ("fit-profile", ("preferences", 0, "strength")),
+        ("fit-profile", ("preferences", 0, "confidence")),
+        ("cut-profile", (*width, "value")),
+        ("cut-profile", (*width, "tolerance")),
+        ("cut-profile", (*width, "unit")),
+        ("cut-profile", ("intended_ease", "chest", "min")),
+        ("cut-profile", ("intended_ease", "chest", "max")),
+        ("cut-profile", ("intended_ease", "chest", "unit")),
+        ("cut-profile", ("production_tolerance", "value")),
+        ("cut-profile", ("production_tolerance", "unit")),
+        ("cut-profile", ("fabric", "stretch_pct", "horizontal")),
+    ]
+    values = (-100, -0.1, 0, 0.5, 1, 1.01, 5, 10000, True, None, "1", "cm", "in", "inches", [])
+
+    def tried(kind, path, value):
+        documents = {"fit-profile": copy.deepcopy(mature), "cut-profile": copy.deepcopy(shirt)}
+        documents["cut-profile"]["fabric"] = {"stretch_pct": {"horizontal": 1}}
+        documents["cut-profile"]["production_tolerance"] = {"value": 1, "unit": "cm"}
+        holder = documents[kind]
+        for step in path[:-1]:
+            holder = holder[step]
+        holder[path[-1]] = value
+        try:
+            recommend(documents["fit-profile"], documents["cut-profile"])
+        except UnreadableNumber as error:
+            assert path[-1] in str(error)
+            return documents[kind], False
+        return documents[kind], True
+
+    for kind, path in fields:
+        for value in values:
+            document, read = tried(kind, path, value)
+            assert read == schemas[kind].is_valid(document), (path, value)
+        # Not JSON, and Python's json reads them all the same.
+        for value in (float("nan"), float("inf")):
+            assert not tried(kind, path, value)[1], (path, value)
+
+    # The error can end in a log, and a log must not hold a body measurement.
+    wrong = copy.deepcopy(mature)
+    wrong["body"]["measurements"]["chest_circumference"]["value"] = -98.7
+    with pytest.raises(UnreadableNumber) as refused:
+        recommend(wrong, shirt)
+    assert "98.7" not in str(refused.value)
+
+    # Whether a number is a likely one is not in the schema and not here: it gets an answer, and
+    # the answer says that the size it names is not one that fits.
+    wrong["body"]["measurements"]["chest_circumference"]["value"] = 10000
+    unlikely = recommend(wrong, shirt)
+    assert unlikely.confidence <= 0.40
+    assert any("not one that fits" in caveat for caveat in unlikely.caveats)
+
+
+def test_the_keys_read_past_are_the_ones_no_schema_has():
+    """The tables of keys are written by hand, for want of a dependency. This reads the schemas
+    and builds them again, so a key added to one and not to the other turns this red."""
+    from agiofit.checks import CUT_PROFILE_KEYS, FIT_PROFILE_KEYS
+
+    def keys(node, root):
+        if "$ref" in node:
+            return keys(root["$defs"][node["$ref"].rsplit("/", 1)[1]], root)
+        if "items" in node:
+            return keys(node["items"], root)
+        if "properties" in node:
+            assert node["additionalProperties"] is False
+            return {name: keys(inner, root) for name, inner in node["properties"].items()}
+        if isinstance(node.get("additionalProperties"), dict):
+            return {"*": keys(node["additionalProperties"], root)}
+        return None
+
+    for name, table in (("fit-profile", FIT_PROFILE_KEYS), ("cut-profile", CUT_PROFILE_KEYS)):
+        schema = json.loads((SCHEMAS / f"{name}.schema.json").read_text(encoding="utf-8"))
+        assert keys(schema, schema) == table
+
+
+def test_a_misspelled_key_is_told_to_whoever_holds_the_file(tmp_path, capsys, mature, shirt):
+    """ "tollerance" for tolerance was read past in silence, and the measurement took the usual
+    tolerance of its kind. It is named now, on standard error and never in the report."""
+    from agiofit.cli import main
+
+    assert ignored_keys(mature, shirt) == []
+    measurements = mature["body"]["measurements"]
+    measurements["chest_circumference"]["tollerance"] = 1.0
+    measurements["chst"] = dict(measurements["inseam"])
+    mature["history"][0]["zone_feedbak"] = []
+    shirt["sizes"][0]["finished_measurements"]["chest_width"]["tolerence"] = 1.0
+    shirt["critical_zone"] = ["chest"]
+    assert ignored_keys(mature, shirt) == [
+        "fit profile: body.measurements.chest_circumference.tollerance",
+        "fit profile: history[0].zone_feedbak",
+        "cut profile: sizes[0].finished_measurements.chest_width.tolerence",
+        "cut profile: critical_zone",
+    ]
+
+    files = [tmp_path / "profile.json", tmp_path / "shirt.json"]
+    for path, document in zip(files, (mature, shirt)):
+        path.write_text(json.dumps(document), encoding="utf-8")
+    assert main([str(path) for path in files]) == 0
+    printed = capsys.readouterr()
+    for name in ("tollerance", "chst", "zone_feedbak", "tolerence", "critical_zone"):
+        assert name in printed.err and name not in printed.out
+
+
+def test_the_cli_says_in_one_line_why_there_is_no_report(tmp_path, capsys):
+    """A missing file, a comma too many or a level written "Explained" printed twenty lines of
+    Python, and the two files the wrong way round printed a report with no size and exited with
+    0, which a script reads as an answer."""
+    from agiofit.cli import main
+
+    profile, garment = str(EXAMPLES / "profile-mature.json"), str(EXAMPLES / "cut-shirt.json")
+    request = str(EXAMPLES / "match-request.json")
+
+    def written(name, content):
+        path = tmp_path / name
+        path.write_bytes(content if isinstance(content, bytes) else content.encode("utf-8"))
+        return str(path)
+
+    mature = json.loads(Path(profile).read_text(encoding="utf-8"))
+    for arguments, said in (
+        ([str(tmp_path / "missing.json"), garment], "missing.json cannot be opened"),
+        ([written("comma.json", '{"units": 1,}'), garment], "comma.json is not valid JSON"),
+        ([written("list.json", "[]"), garment], "list.json is not a JSON object"),
+        ([written("utf16.json", json.dumps(mature).encode("utf-16")), garment], "not UTF-8"),
+        ([garment, profile], "The Fit Profile goes first"),
+        ([profile, profile], "is not a Cut Profile"),
+        ([garment, garment], "is not a Fit Profile"),
+        ([profile, request], "is not a Cut Profile"),
+        ([profile, garment, "Explained"], "'Explained'"),
+        ([profile, garment, "--request", str(tmp_path / "no.json"), "--authorise"], "no.json"),
+        ([profile, garment, "--request", request], "not authorised"),
+        ([written("shape.json", json.dumps(dict(mature, body=[1]))), garment], "its schema"),
+        ([written("old.json", '{"schema_version": "0.1.0"}'), garment], "0.1.0"),
+    ):
+        assert main(arguments) == 1, arguments
+        printed = capsys.readouterr()
+        assert printed.out == ""
+        assert printed.err.startswith("No report. ") and said in printed.err, printed.err
+        assert printed.err.count("\n") == 1
+
+
+def test_a_file_saved_on_windows_is_read(tmp_path, capsys):
+    """Windows tools write a mark at the start of a UTF-8 file, and Python's json refuses it."""
+    from agiofit.cli import main
+
+    files = []
+    for name in ("profile-mature.json", "cut-shirt.json", "match-request.json"):
+        files.append(tmp_path / name)
+        files[-1].write_bytes(b"\xef\xbb\xbf" + (EXAMPLES / name).read_bytes())
+    profile, garment, request = map(str, files)
+    assert main([profile, garment, "--request", request, "--authorise"]) == 0
+    assert json.loads(capsys.readouterr().out)["recommended_size"] == "41"
 
 
 def test_the_unit_a_person_prefers_to_see_changes_nothing(mature, shirt):

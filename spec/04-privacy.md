@@ -33,6 +33,13 @@ list governs is what leaves it. The reference implementation leaves such a zone 
 explanation altogether and, from `explained` up, says in `caveats` that some zones were
 withheld at the person's request.
 
+The schema of this version takes any string in `never_share`, so an entry that names nothing,
+`chest` for `chest_circumference`, is valid and keeps nothing back. An implementation that computes
+a report SHOULD NOT compute one while the list holds an entry it does not recognise. It SHOULD say
+why to whoever holds the profile, and never to the verifier (`AC2`, below), who would learn what
+the person meant to keep. The reference implementation recognises a layer, a body measurement it
+can compare or the profile holds, and an `x_` name, and refuses the profile otherwise.
+
 `based_on` (`03-matching.md`) MUST NOT include a measurement the person lists in its counts, and
 MUST leave out the counts of a layer the person lists, `body`, `preferences` or `history`, rather
 than give them as zero: a zero would say that nothing of the kind was used.

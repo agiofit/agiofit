@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable
 
+from .checks import SCHEMA_VERSION, check_disclosure_defaults, check_numbers
 from .mapping import (
     ZONE_MAPPINGS,
     MAPPED_ZONES,
@@ -29,7 +30,6 @@ from .mapping import (
     has_default_ease,
 )
 
-SCHEMA_VERSION = "0.2.0"
 IN_TO_CM = 2.54
 
 # A critical zone weighs three times as much as any other. One constant, because it is used
@@ -129,6 +129,7 @@ def _disclosure_level(profile: dict, requested: str | None) -> str:
     it for a Match Request, from what was asked and what the person authorised, is what
     effective_level() and answer() are for.
     """
+    check_disclosure_defaults(profile)
     if requested is not None:
         return _checked_level(requested, "The request")
     declared = (profile.get("disclosure_defaults") or {}).get("default_level")
@@ -245,6 +246,9 @@ def answer(
     Declining is returning None: no reason, and nothing about the profile (AC2). Otherwise the
     report is at the lower of the level asked and the level authorised (AC3). Nothing a request
     says is copied into the report, and no address it names is contacted (spec/03, MR6).
+
+    A document that cannot be read raises, as in recommend. That message is for whoever runs the
+    vault: the verifier gets no report, and no reason, like any request that is declined.
     """
     if authorised is None or authorised is False:
         return None
@@ -332,11 +336,14 @@ def _check_dates(profile: dict) -> None:
 
 
 def _load(path: str | Path) -> dict:
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    # utf-8-sig reads UTF-8 with or without the mark that Windows tools write at the start, which
+    # Python's json refuses.
+    return json.loads(Path(path).read_text(encoding="utf-8-sig"))
 
 
 load_fit_profile = _load
 load_cut_profile = _load
+load_match_request = _load
 
 
 def _cm(value: float, unit: str) -> float:
@@ -1032,7 +1039,11 @@ def recommend(
     now = now or _now()
     if now.tzinfo is None:
         now = now.replace(tzinfo=timezone.utc)
+    # What cannot be read stops the answer here, before anything is computed from it.
+    version_notes = _version_notes(profile, garment)
     disclosure_level = _disclosure_level(profile, disclosure_level)
+    check_numbers(profile, garment)
+    _check_dates(profile)
     withheld_zones = _withheld_zones(profile, garment.get("category", ""))
     # What the report says about a layer the person listed whole in never_share stays on the
     # report, for the person, and to_json keeps it from the verifier. With the history listed,
@@ -1062,8 +1073,6 @@ def recommend(
     stretch = _usable_stretch(garment)
     prod_tol = garment.get("production_tolerance") or {"value": 1.0, "unit": "cm"}
     prod_tol_cm = _cm(prod_tol["value"], prod_tol["unit"])
-    version_notes = _version_notes(profile, garment)
-    _check_dates(profile)
     declared_ease = garment.get("intended_ease") or {}
 
     body = ((profile.get("body") or {}).get("measurements")) or {}

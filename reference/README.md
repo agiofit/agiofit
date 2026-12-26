@@ -36,6 +36,21 @@ python -m agiofit.cli fit-profile.json shirts.cut-profile.json explained
 The second file is named after the kind of garment: `shirts`, `tops`, `knitwear`, `trousers` or
 `jeans`.
 
+## Files not made with the builders
+
+This is not a validator. The builders check what they write; a document written another way should
+be checked against its schema first. Any JSON Schema 2020-12 validator does it, such as
+`check-jsonschema`, a separate tool:
+
+```bash
+pip install check-jsonschema
+check-jsonschema --schemafile https://agiofit.org/schemas/v0.2/fit-profile.schema.json fit-profile.json
+check-jsonschema --schemafile https://agiofit.org/schemas/v0.2/cut-profile.schema.json shirts.cut-profile.json
+```
+
+When there is no report, one line on standard error says why. A key nothing here reads, such as a
+misspelled one, is named there too.
+
 ## From a clone of the repository
 
 ```bash
@@ -51,6 +66,7 @@ python -m agiofit.cli ../examples/profile-cold-start.json ../examples/cut-shirt.
 |---|---|
 | `agiofit/mapping.py` | Zone tables, category defaults, preference shifts — and two statements of what this implementation cannot do: which zones it is able to evaluate at all, and which categories it has no critical zones for. The defaults a garment can override; the two statements it cannot. |
 | `agiofit/match.py` | Scoring, confidence, explanation, cold-start fallback, disclosure-level serialisation, and the answer to a Match Request. |
+| `agiofit/checks.py` | What stops an answer before it is computed: a number no schema allows, or a `never_share` that cannot be read. And the keys that are read past. |
 | `agiofit/cli.py` | Two arguments and a JSON document, or a Match Request and an authorisation. |
 
 ## What the tests are actually protecting
@@ -73,7 +89,9 @@ The disclosure level is held to the same standard: a level this implementation d
 is refused rather than serialised, and when no level is requested the person's `default_level`
 applies, falling back to `result_only`. A measurement the person lists in `never_share` never
 leaves, as a number, as a judgement or by name, at any level, though it still counts towards the
-answer.
+answer. An entry there that names nothing, `chest` for `chest_circumference`, stops the answer, and
+so does a misspelled key where `never_share` should be: read past, either would keep nothing back,
+and the report could not say so without telling the verifier.
 
 History is read at the resolution it was written: a return that says where the garment was
 wrong corrects those zones, whatever it was returned for, and only a return that says too small or
@@ -142,6 +160,11 @@ cannot be read stops the answer instead of counting as today's.
 
 Each measurement is read in its own unit. The profile's `units` is the unit the person prefers to
 see, and changes nothing here.
+
+A number the schemas refuse stops the answer and names the field: a confidence of 5 used to make an
+answer surer than one of 1, and a length in `inches` was read in centimetres. Whether a number is a
+likely one is not checked, here or in the schemas: a chest of 10,000 cm gets an answer, no surer
+than a cold start, that says the size named is not one that fits.
 
 `morphology` is descriptive here: no trait moves an answer, because none can be turned into
 centimetres without inventing them.

@@ -4,6 +4,7 @@ Deliberately small. If this file grows past a few hundred lines, the specificati
 little and the code is doing too much.
 """
 
+from .checks import UnreadableDisclosureDefaults, UnreadableNumber, ignored_keys
 from .match import (
     ExplanationLine,
     MatchReport,
@@ -25,9 +26,12 @@ __all__ = [
     "load_cut_profile",
     "UnknownDisclosureLevel",
     "UnreadableDate",
+    "UnreadableDisclosureDefaults",
+    "UnreadableNumber",
     "UnsupportedSchemaVersion",
     "answer",
     "effective_level",
+    "ignored_keys",
     "recommend",
     "request_problems",
 ]

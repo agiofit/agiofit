@@ -65,3 +65,5 @@ Listed rather than hidden. Contributions on any of these are more useful than sc
     `01-fit-profile.md` only says which ones a garment can be compared against today. Closing the
     list depends on question 10, and it will make some profiles that are valid now invalid. v0.2
     leaves it open on purpose, and a later version will close it and say so in `07-changes.md`.
+    Until then the schema cannot tell a misspelled name from one it does not know, among the
+    measurements or in `never_share` (`04-privacy.md`).
