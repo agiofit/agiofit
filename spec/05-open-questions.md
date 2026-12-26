@@ -67,3 +67,11 @@ Listed rather than hidden. Contributions on any of these are more useful than sc
     leaves it open on purpose, and a later version will close it and say so in `07-changes.md`.
     Until then the schema cannot tell a misspelled name from one it does not know, among the
     measurements or in `never_share` (`04-privacy.md`).
+
+12. **Which garments should a vault refuse to answer about?** A Cut Profile can be written to
+    measure the person instead of describing a garment (`04-privacy.md`, What a size gives away).
+    Sizes closer together than a tape and a production run can tell apart are a sign, and a limit
+    on them would ask for more questions rather than stop them: sizes 4 cm apart still narrow a
+    chest to 1 cm in four answers. Counting sizes is a poor sign, since some garments are honestly
+    made in dozens of them. Answering only about a Cut Profile published where anyone can read it
+    would make a crafted one visible, and would tie a vault to a catalogue nobody runs yet.

@@ -33,6 +33,11 @@ list governs is what leaves it. The reference implementation leaves such a zone 
 explanation altogether and, from `explained` up, says in `caveats` that some zones were
 withheld at the person's request.
 
+The list does not govern what the size says by itself. The size still depends on the measurement,
+and a Cut Profile can be written so that one size places it within a centimetre (What a size gives
+away, below). A person who wants an answer that owes nothing to a measurement has to keep it out
+of the profile the match is computed from.
+
 The schema of this version takes any string in `never_share`, so an entry that names nothing,
 `chest` for `chest_circumference`, is valid and keeps nothing back. An implementation that computes
 a report SHOULD NOT compute one while the list holds an entry it does not recognise. It SHOULD say
@@ -218,8 +223,32 @@ rules still validates, and validation is no proof that a report is safe to send.
 Without numbers is not without information. At `explained`, a judgement read against the garment's
 published measurements and the band it declares places the body measurement inside that band: "as
 cut" at the collar of a shirt whose band is 1 to 2.5 cm places a neck within a centimetre and a
-half. A person who wants a measurement kept entirely lists it in `never_share`, which takes its
-judgement out as well.
+half. A person who wants that judgement kept back lists the measurement in `never_share`, which
+takes it out of the report.
+
+### What a size gives away
+
+A size is an answer about a body, so it says something of the body: which step of the size run the
+person falls on. How wide a step is, the Cut Profile decides, and the party asking may have
+written it. A garment compared at the chest alone, in sizes 4 cm apart, places a chest within
+about 4 cm, much as buying it would. A valid Cut Profile with 81 sizes, one for each centimetre of
+chest, and an ease band one centimetre wide places it within a centimetre, from a single report at
+`result_only`. Finer steps place it closer, sizes that vary at two zones place two measurements at
+once, and ordinary garments asked about one after another close in as well.
+
+From `explained` up there is a number among the words. The `score` of an alternative is computed
+from the same distances the level leaves out, and the reference implementation's formula is
+public. For a jumper in five ordinary sizes, compared at the chest alone, the scores of the
+alternatives place the chest within a few millimetres. For the example shirt, compared at five
+zones, they narrow it to several centimetres.
+
+A preference or a past purchase that moves an ease band moves these results by as much, and the
+verifier is not told. That blurs them for a person who has either, and protects nobody else.
+
+`never_share` stops neither, since the measurement still counts towards the answer. No rule of
+serialisation stops the first, because a size that said nothing about the body would be no answer.
+What stands against it is the vault's right to decline (`AC2`). Answering at a lower level is no
+help: `result_only` is the lowest, and it carries the size.
 
 ## Regulatory notes
 

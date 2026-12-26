@@ -132,7 +132,8 @@ NOT estimate one and present it as the Business's.
 ## What still leaks
 
 - **The chosen size.** Garment measurements are public, so buying a 41 places a person in the
-  range a 41 fits. This is true of any purchase, with or without this extension.
+  range a 41 fits. This is true of any purchase, with or without this extension. The closer the
+  sizes of a Cut Profile, the narrower the range, and the Business writes them.
 - **Interest in a garment.** Fetching the Cut Profile tells its publisher that someone is looking
   at it, as opening the product page does.
 - **Fields outside this extension.** UCP objects are open, and this schema cannot stop a Platform

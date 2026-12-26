@@ -91,6 +91,12 @@ no document became valid or invalid because of them.
    a measurement came from. It counts what the answer used, and it is not sent at `result_only`
    (`03-matching.md`, What an answer rests on; `04-privacy.md`).
 
+One was found later, and the v0.2 schemas keep it:
+
+8. **Fit Profile, `disclosure_defaults.never_share`.** The description says that what is listed is
+   excluded from all sharing. A listed measurement does not reach a report as a number, a judgement
+   or a name, and the size still depends on it (`04-privacy.md`, What a size gives away).
+
 ## Reading order
 
 1. `01-fit-profile.md` — the person's side

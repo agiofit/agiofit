@@ -27,12 +27,21 @@ the legal character of the data, not only the privacy risk.
 ## Adversaries
 
 **The curious verifier.** A shop that receives match reports and wants more than a size. The
-arithmetic leak is closed (`04-privacy.md`), but subtraction is not the only attack:
+subtraction is closed (`04-privacy.md`), but it is not the only attack:
 
-- *Triangulation by repeated queries.* A verifier that can ask for many match reports against
-  crafted Cut Profiles can bisect its way toward the underlying measurements. Each answer is one
-  bit; enough answers are a tape measure. No serialisation rule prevents this — only the vault's
-  right to refuse can.
+- *Crafted garments.* A verifier can write the Cut Profile it asks about, and the size that comes
+  back places the body on one step of its size run. With sizes one centimetre of chest apart and
+  an ease band as narrow, one answer at `result_only` is a tape measure. The document is valid,
+  and it works with the chest in `never_share`, since the measurement still counts towards the
+  answer (`04-privacy.md`, What a size gives away). No serialisation rule prevents this: only the
+  vault's right to refuse can, and it has to be used on the garment, not only on the number of
+  questions.
+- *Triangulation by repeated queries.* With garments whose sizes look ordinary it takes more
+  answers. Each one narrows the interval the one before left: two garments in 4 cm steps, offset
+  by half a step, place a chest within 2 cm, and four within 1 cm.
+- *Scores.* From `explained` up each alternative carries a `score`, computed from the distances
+  that level leaves out. Where a garment is compared at a single zone, the scores can give the
+  body measurement back, `never_share` or not.
 - *Metadata side channels.* `based_on` and `improve_by` describe the profile. A non-zero
   `brand_specific_history_signals` tells the verifier the person has bought this brand before, an
   `improve_by` entry naming `arm_length` reveals which measurements exist and how good they are,
@@ -71,20 +80,23 @@ they authorise (`03-matching.md`, `MR2`; `04-privacy.md`, `AC4`).
 
 ## What the model already blocks
 
-The arithmetic leak at `result_only` and `explained`, closed in serialisation and covered by a test.
-Minimum disclosure as the default, declared in the report itself. Computation where the profile
-lives, so custody never transfers for a size to come back. Provenance and confidence on every value,
-so downstream systems cannot silently launder guesses into facts. Per-source deletion.
+Ease in centimetres at `result_only` and `explained`, left out in serialisation and covered by a
+test, so that the body measurement is not one subtraction away. Minimum disclosure as the default,
+declared in the report itself. Computation where the profile lives, so custody never transfers for a
+size to come back. Provenance and confidence on every value, so downstream systems cannot silently
+launder guesses into facts. Per-source deletion.
 
 ## What it does not block, stated plainly
 
-Query-rate abuse: a data model has no opinion about how often it is asked, so triangulation
-resistance depends on the vault's right to decline (`04-privacy.md`, `AC2`) and on how a vault
-chooses to use it. The operator of a hosted vault. Anyone with legitimate access to the device.
-Coercion — portability means handing the profile over under pressure is easy, and a format cannot
-tell consent from duress. And signing (open question 6) cuts both ways: a signature that proves a
-profile came from a scanner also makes the stolen copy more valuable, because it is now
-authenticated.
+What the answer itself says. A size narrows the body to what that size fits, and the author of the
+Cut Profile chooses how narrow that is, so a single answer can be enough. Query-rate abuse: a data
+model has no opinion about how often it is asked. Resistance to both depends on the vault's right to
+decline (`04-privacy.md`, `AC2`) and on how a vault chooses to use it, and this version does not say
+which garments to refuse (`05-open-questions.md`, question 12). The operator of a hosted vault.
+Anyone with legitimate access to the device. Coercion — portability means handing the profile over
+under pressure is easy, and a format cannot tell consent from duress. And signing (open question 6)
+cuts both ways: a signature that proves a profile came from a scanner also makes the stolen copy
+more valuable, because it is now authenticated.
 
 ## Requirements carried into v0.2
 
@@ -93,7 +105,7 @@ Each is listed with where v0.2 answers it.
 1. The request shape MUST allow the vault to refuse or limit queries without breaking conformance;
    the protocol must not assume unlimited answers. *Answered in `04-privacy.md`, `AC2`:* a vault
    may decline any request or answer at a lower level, declining is sending no report, and a
-   verifier may read nothing into it.
+   verifier may read nothing into it. That is a right to refuse, not a rule for when to.
 2. At `result_only` neither `based_on` nor `improve_by` travels (`04-privacy.md`). What they
    disclose from `explained` up, history depth and measurement inventory, MUST be weighed again
    when the request shape is designed. *Answered in `AC3`:* they travel only at a level the person

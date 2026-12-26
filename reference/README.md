@@ -73,7 +73,7 @@ python -m agiofit.cli ../examples/profile-cold-start.json ../examples/cut-shirt.
 
 Not the numbers — those will change. The invariants: flat-laid measurements get doubled, critical
 zones dominate, history biases the result in the right direction, cold start still answers and says
-how sure it is, and `result_only` output contains no reconstructable body data.
+how sure it is, and `result_only` output carries no measurement, no ease and no reasoning.
 
 And, since half the zone vocabulary has no mapping here: a zone this implementation cannot evaluate
 is named rather than dropped, and costs confidence rather than passing unnoticed. Every zone in the
@@ -89,9 +89,12 @@ The disclosure level is held to the same standard: a level this implementation d
 is refused rather than serialised, and when no level is requested the person's `default_level`
 applies, falling back to `result_only`. A measurement the person lists in `never_share` never
 leaves, as a number, as a judgement or by name, at any level, though it still counts towards the
-answer. An entry there that names nothing, `chest` for `chest_circumference`, stops the answer, and
-so does a misspelled key where `never_share` should be: read past, either would keep nothing back,
-and the report could not say so without telling the verifier.
+answer. The size therefore still depends on it, and so do the scores of the alternatives from
+`explained` up: a garment made up for the purpose can read it off the size alone
+(`spec/04-privacy.md`, What a size gives away). An entry there that names nothing, `chest` for
+`chest_circumference`, stops the answer, and so does a misspelled key where `never_share` should
+be: read past, either would keep nothing back, and the report could not say so without telling the
+verifier.
 
 History is read at the resolution it was written: a return that says where the garment was
 wrong corrects those zones, whatever it was returned for, and only a return that says too small or
