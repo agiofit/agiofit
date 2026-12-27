@@ -10,20 +10,22 @@ without reading a line of JSON.
 
 ## The problem
 
-Size recommendation already works — the market has proven that much. What every working
-implementation shares is where the profile lives: with the vendor or the retailer. You rebuild it,
-implicitly, at every shop you visit, and you never own it. This project does not attack
-recommendation quality; it attacks the profile's address.
+Size recommendation already works — the market has proven that much. The question is where the
+profile lives: usually on the provider's servers, whatever is said about who owns it. At a shop that
+uses another service, you start again. This project does not attack recommendation quality; it
+attacks the profile's address.
 
-There is also an asymmetry hiding in plain sight: to tell you a size, today's services want your
-measurements. A shop does not need your chest circumference to sell you a shirt — it needs a size.
-This model is built so the computation can happen where the profile lives and only the result
-leaves it, and its disclosure rules are enforced in serialisation, not by goodwill.
+There is also an asymmetry hiding in plain sight: to tell you a size, today's services want data
+about you, such as your measurements or what you bought and sent back. A shop does not need your
+chest circumference to sell you a shirt — it needs a size. This model is built so the computation
+can happen where the profile lives and only the result leaves it, and its disclosure rules are
+enforced in serialisation, not by goodwill.
 
 Meanwhile the agentic commerce protocols (UCP, ACP, A2UI) are standardising catalogue, checkout
 and interface, and none of them has a place to put fit. If that stays true, the assistant that
-buys clothes on your behalf will be guessing your size from nothing — and the cost of guessing is
-familiar to anyone who has ordered three sizes to keep one.
+buys clothes on your behalf will ask you for a size, guess one, or turn to a service that keeps your
+profile on its own servers. The cost of guessing is familiar to anyone who has ordered three sizes
+to keep one.
 
 ## What this project is
 
@@ -69,8 +71,8 @@ Four documents, that's all:
    "The 42 is right at the chest, tight across the shoulders by about 1 cm, and you have kept two
    jackets in the past that were tight in the same place" is the deliverable.
 4. **History is recorded as outcomes, not intentions.** What you kept, what you returned — and,
-   through `kept_despite`, what was imperfect on a garment you kept anyway. No other system holds
-   that signal in portable form.
+   through `kept_despite`, what was imperfect on a garment you kept anyway. The profile keeps
+   that signal, in portable form.
 5. **Minimum disclosure by default.** Sharing a profile is the exception. Sharing only the result
    of a computation is the norm, and the schema has a `disclosure_level` so the difference is
    explicit rather than a matter of good intentions.

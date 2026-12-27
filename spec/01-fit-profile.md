@@ -110,8 +110,8 @@ one: an inference is a guess at what the person wants, the declaration is what t
 
 Outcomes, not intentions: what was kept, what was returned, and why.
 
-This is the layer no other system holds in portable form, and the hardest one to rebuild from
-scratch. Two fields carry its weight:
+This is the hardest layer to rebuild from scratch, which is why it has to travel with the person.
+Two fields carry its weight:
 
 - `zone_feedback` — where the garment was wrong, not merely that it was. A sleeve, an inseam or any
   other length is `too_short`, `short`, `long` or `too_long`; every other zone is `too_tight`,
