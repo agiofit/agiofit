@@ -4,7 +4,7 @@
   "name": "org.agiofit.shopping.cut_profile",
   "version": "2026-12-24",
   "title": "Agio Fit Cut Profile for UCP",
-  "description": "Lets a Business say where the Cut Profile of a product is, that is, how the garment is cut in each size. Refers to Cut Profiles of Agio Fit v0.2. Nothing about the person has a field here. Draft.",
+  "description": "Lets a Business say where the Cut Profile of a product is, that is, how the garment is cut in each size. Refers to Cut Profiles of Agio Fit v0.3. Nothing about the person has a field here. Draft.",
   "requires": {
     "protocol": {
       "min": "2026-08-25"

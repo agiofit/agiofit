@@ -56,6 +56,12 @@ RIGID_GIRTHS: frozenset[str] = frozenset({"neck"})
 # The lengths a hem shortens: too long there is not a reason against a size.
 HEMMED_ZONES: frozenset[str] = frozenset({"inseam"})
 
+# The zones that are lengths. Too little of one is short and too much is long, where any other zone
+# is tight or loose; the specification gives each kind its own words (spec/03-matching.md).
+LENGTH_ZONES: frozenset[str] = frozenset(
+    {"sleeve_length", "inseam", "rise", "total_length", "foot_length"}
+)
+
 _MAPPING_BY_ZONE: dict[str, ZoneMapping] = {m.zone: m for m in ZONE_MAPPINGS}
 
 

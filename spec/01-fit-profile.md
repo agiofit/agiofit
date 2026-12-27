@@ -12,8 +12,7 @@ Measurements, each with `value`, `unit`, `source`, `observed_at` and ideally `to
 nothing about how a value is written: each measurement carries its own `unit`, and a consumer MUST
 read it in that unit, never in `units`. Read in inches, the 100 cm chest of the example profile
 would be 254 cm. A profile whose `units` says inches while its measurements are in centimetres is
-valid, and its measurements are in centimetres. No value in this version has a mass, so
-`units.mass` names a unit for nothing, and producers SHOULD leave it out.
+valid, and its measurements are in centimetres.
 
 `tolerance` carries most of the honesty in this specification. A waist typed in from memory and one
 measured with a tape are both numbers; only the tolerance distinguishes them, and the matcher uses
@@ -37,15 +36,19 @@ honestly beats a measurement they cannot take correctly.
 The reference implementation does not use `morphology`. There is no defensible way to turn "above
 average" into centimetres of ease, and a guess would move answers by amounts nobody measured, so a
 trait stays in the profile for a consumer that can use it. A trait carries its `source` like every
-other value (`00-overview.md`), although the schema does not require it there. `tape_measured` and
-`estimated_from_size_labels` say nothing about how a trait was judged, and producers SHOULD NOT use
-them for one.
+other value (`00-overview.md`). `tape_measured` and `estimated_from_size_labels` say nothing about
+how a trait was judged, and the schema does not take them for one.
 
 ### Measurement names
 
-The keys of `body.measurements` are the names a consumer looks for. This specification lists the
-ones a garment can be compared against today, and says where to put the tape, so that two people
-measuring the same body arrive at the same number and a person measuring themselves can follow it.
+The keys of `body.measurements` are a closed list, as the measurement names of a Cut Profile are.
+These are the ones a garment can be compared against today, with where to put the tape, so that two
+people measuring the same body arrive at the same number and a person measuring themselves can
+follow it. The schema rejects any other name: `chest` or `hips` would be read by no consumer, and a
+person who listed it in `never_share` would believe it kept back. A measurement the list has no
+name for goes under the `x_` prefix, `x_wrist` for one, where it is valid, can be kept back, and is
+visibly an extension. A name added to the list in a later version leaves a valid document valid.
+
 Each one is the body side of a garment measurement in `02-cut-profile.md`; the difference between
 the two is the ease.
 
@@ -110,7 +113,9 @@ Outcomes, not intentions: what was kept, what was returned, and why.
 This is the layer no other system holds in portable form, and the hardest one to rebuild from
 scratch. Two fields carry its weight:
 
-- `zone_feedback` — where the garment was wrong, not merely that it was.
+- `zone_feedback` — where the garment was wrong, not merely that it was. A sleeve, an inseam or any
+  other length is `too_short`, `short`, `long` or `too_long`; every other zone is `too_tight`,
+  `snug`, `roomy` or `too_loose`; either is `right`.
 - `kept_despite` — the zones that were imperfect on a garment the person kept anyway.
 
 `kept_despite` is the only field in the specification that records a *tolerated* compromise.

@@ -11,8 +11,8 @@ normative is the *shape of the answer*.
 1. A match report MUST expose a `confidence`.
 2. `recommended_size` MAY be `null`. "I do not know enough" is a valid and sometimes correct
    answer, and the schema makes it expressible so implementations are not forced to guess.
-3. A report MUST be correctable, and the correction SHOULD flow back into the profile as a
-   new `wear_outcome`.
+3. A report MUST be correctable and MUST carry `correctable: true`, so that whoever shows it is
+   told. The correction SHOULD flow back into the profile as a new `wear_outcome`.
 4. When a consumer falls back on defaults instead of published garment data, it MUST say so in
    `caveats` and MUST lower `confidence`.
 5. `improve_by` SHOULD be populated whenever confidence is below the implementation's own
@@ -121,6 +121,12 @@ leaves out is the garment's and not the person's. Where no size publishes a crit
 zone counts. The size set aside might have been the better one, so beside it the margin between the
 best size and the next adds nothing to the confidence.
 
+Whether a size is in stock is not weighed. An implementation SHOULD name the size that fits best and
+say, with `size_out_of_stock`, that it cannot be bought now, rather than name the next one: a garment
+that says one size after another is out of stock would otherwise read from the answers which size
+is best and which comes second, and know the body closer than either tells (`04-privacy.md`, What a
+size gives away). The person sees the alternatives and can choose.
+
 An entry of `sizes` whose label reads like another's, spaces and capitals aside, and whose
 measurements are the same is the same size written twice, and counts once. With other measurements
 it is another garment under the same label, and `caveats` says that the label does not identify a
@@ -217,9 +223,10 @@ back on a generic band, chosen for no garment in particular. It helps to tell tw
 it is a guess about how the garment is meant to fit, so it rules nothing out by itself: a skirt with
 2 cm of ease at the waist is an ordinary skirt, and the generic band of a girth starts at 6. A size
 outside such a band is named with no more confidence than a cold start may claim, `caveats` says
-why, and the zone is called snug or roomy, not too tight or too loose. The exception needs no band:
-a garment smaller than the body, beyond the tolerances and what the fabric gives, is too tight, and
-at a critical zone it is ruled out where the garment says how its fabric gives.
+why, and the zone is called snug or roomy, or short or long, and not too much of either. The
+exception needs no band: a garment smaller than the body, beyond the tolerances and what the fabric
+gives, is too tight, and at a critical zone it is ruled out where the garment says how its fabric
+gives.
 
 The quality of the measurements is judged on the ones this garment uses, critical zones weighing
 three times as much, as they do when a size is chosen: a measurement no garment of this kind reads
@@ -274,8 +281,10 @@ size at 0.83 is a confident "none of these fits", where not enough signal is a c
 
 `score`, on an alternative, says how well that size meets its ease bands, from 0 to 1. It is not a
 confidence, and a consumer MUST NOT present it as one: next to a recommended 41 at 0.84, a 42 shown
-at 0.95 reads as the better size, while the 41, whose own score the report does not carry, scored
-1.00.
+at 0.95 reads as the better size, while the 41, whose own score is in `recommended_score`, scored
+1.00. It travels at `scoped` and `full` only: it is computed from the same distances as the ease, and
+below those levels it would give them back (`04-privacy.md`). At `explained` an alternative is a
+label, with a `reason` when it was not a candidate.
 
 A consumer MUST NOT present a confidence from another implementation as comparable to its own.
 
@@ -290,8 +299,119 @@ past purchases it read, each event once. A cold start rests on the purchases it 
 all of the garment's brand or of the garment itself, and counts only those. Nothing the person lists
 in `never_share` is counted (`04-privacy.md`).
 
-## Caveats and notes
+## Caveats and reasons
 
-`caveats` and the notes on alternatives and explanation lines are written for people. Their wording
-is not part of the shape of the answer and changes between implementations and versions, so a
-consumer SHOULD NOT read them as codes.
+What a report says about itself, beyond its numbers and its judgements, it says in codes: the
+`caveats`, the suggestions of `improve_by`, the `reason` a size was set aside, and the `reason` a line
+of the explanation has no judgement. The shape is an object with a `code` and, for some codes, one
+list of names:
+
+```json
+{ "code": "zones_not_published", "zones": ["sleeve_length", "waist"] }
+```
+
+There is no sentence in a report, not even beside a code. Whoever shows a report to a person MUST
+say in words what its codes mean, in a language the person reads. A sentence could be shown in one
+language only, could not be told from another except by reading it, and could say what the level
+leaves out of the fields, "the collar has 2 cm of ease", with no schema to notice.
+
+A code that is not in these tables goes under the `x_` prefix, and may carry `zones`, `measurements`
+or `size_labels`. A consumer that meets one it does not know SHOULD say that the report has a caveat
+it cannot read, rather than drop it. A producer MUST NOT write into the name of a code, or into the
+names it carries, anything the level leaves out: a measurement of the person, an ease or a score
+below `scoped`, the band of a zone below `full`.
+
+In the tables, *the size* is the one in `recommended_size`.
+
+### Caveats: why no size is named, or where it comes from
+
+| Code | What it says | Names |
+|---|---|---|
+| `no_size_low_signal` | What is known is not enough to name a size. | |
+| `no_size_all_returned` | The person has sent back every size of this garment. | |
+| `no_size_history_returned` | Past purchases point only to sizes of this garment that the person has sent back. | |
+| `no_size_fits` | No size fits, for the reasons given: those of the table of sizes set aside, `already_returned` excluded. | `reasons` |
+| `no_history_for_brand` | There is nothing to compare, and no past purchase of this brand and category to go by. | |
+| `no_history_for_garment` | The same for a garment that names no brand, where only a purchase of this very garment would count. | |
+| `history_other_size_system` | There are past purchases, labelled in another size system, and they were not used. | |
+
+### Caveats: how far to trust the size
+
+| Code | What it says | Names |
+|---|---|---|
+| `low_confidence` | The answer is a starting point. | |
+| `history_only` | The size comes from past purchases alone. | |
+| `measurements_estimated` | Some body measurements were estimated from size labels, and the confidence is capped for it. | |
+| `closest_size_only` | The size is clearly too tight or too loose somewhere: it is the closest, not one that fits. | |
+| `outside_generic_ease` | The size is outside a generic band at a zone nobody gave an ease for. It may be meant to fit that way. | |
+| `critical_zone_off` | The size is a little tight or loose at a critical zone, and no other size comes closer there. | |
+| `returned_sizes_removed` | The person has sent these sizes of this garment back, and they were not candidates. | `size_labels` |
+| `size_out_of_stock` | The garment says that the size is out of stock. | |
+
+### Caveats: what the garment leaves unsaid
+
+| Code | What it says | Names |
+|---|---|---|
+| `garment_without_measurements` | The garment publishes no measurements. | |
+| `critical_zones_not_published` | The garment does not publish the measurement of these critical zones, and they were not judged. | `zones` |
+| `zones_not_published` | The same for zones that are not critical. | `zones` |
+| `sizes_incomplete` | These sizes leave out a measurement that decides the fit and that others publish. They were not candidates. | `size_labels` |
+| `intended_ease_missing` | The garment does not give an ease for every zone compared, and a default was used. | |
+| `intended_ease_reversed` | The ease the garment gives for these zones has a minimum above its maximum, and was not used. | `zones` |
+| `stretch_missing` | The garment does not say how its fabric stretches, and was judged as rigid. | |
+| `tolerance_missing` | The garment gives no production tolerance, and 1 cm was assumed. | |
+| `duplicate_size_labels` | The garment uses these labels for more than one size, so the label does not say which. | `size_labels` |
+
+### Caveats: what the profile leaves unsaid, or keeps private
+
+| Code | What it says | Names |
+|---|---|---|
+| `profile_without_usable_measurements` | The profile has no measurement this garment can be compared with. | |
+| `profile_measurements_missing` | The profile lacks a measurement for some zone. Which one is said only by the explanation. | |
+| `profile_measurements_unknown` | The profile has measurements under names the implementation does not know. From `explained` up. | `measurements` |
+| `zones_kept_private` | Some zones are left out of the explanation at the person's request. From `explained` up. | |
+| `reasons_kept_private` | Some of the reasoning is left out at the person's request. From `explained` up. | |
+
+### Caveats: what the implementation cannot use
+
+| Code | What it says | Names |
+|---|---|---|
+| `garment_measurements_not_used` | The garment publishes these measurements and the implementation does not use them. | `measurements` |
+| `intended_ease_not_used` | The garment gives an ease for these zones and the implementation does not judge them. | `zones` |
+| `critical_zones_not_supported` | These zones are critical here and the implementation cannot judge them. | `zones` |
+| `no_critical_zones_for_category` | The implementation has no critical zones for this category, and weighed every zone the same. | |
+| `profile_version_newer` | The Fit Profile is of a newer patch, and what was added since was ignored. | |
+| `garment_version_newer` | The same for the Cut Profile. | |
+
+### Suggestions
+
+| Code | What it asks | Names |
+|---|---|---|
+| `add_measurements` | Add these body measurements to the profile. | `measurements` |
+| `remeasure` | Take these again with a tape: the profile has them from memory or from size labels. | `measurements` |
+| `record_outcomes` | Record how past garments fitted. | |
+
+### Why a size was set aside
+
+The `reason` of an alternative that was not a candidate. One that was has none.
+
+| Code | What it says |
+|---|---|
+| `already_returned` | The person has sent this size of this garment back. |
+| `too_tight_to_alter` | It is too tight at a critical zone, where a seam cannot be let out. |
+| `outside_person_limit` | It is outside a limit the person has set. |
+| `not_measured` | It leaves out a measurement that decides the fit and that other sizes publish. |
+
+### Why a zone has no judgement
+
+The `reason` of an explanation line whose `assessment` is `unknown`, which MUST have one. The three do
+not ask the same thing of anyone: the first is the garment's to correct, the second the person's.
+
+| Code | What it says |
+|---|---|
+| `garment_not_measured` | The garment does not publish this measurement. |
+| `body_not_measured` | The profile does not have it. |
+| `from_history` | No zone was compared: the size comes from past purchases. |
+
+With no zone compared at all, the reference implementation gives one line for `overall`, with the
+reason that holds.

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://agiofit.org/schemas/v0.2/match-request.schema.json",
+  "$id": "https://agiofit.org/schemas/v0.3/match-request.schema.json",
   "title": "Match Request",
   "description": "What a verifier sends to ask for a Match Report: which garment, at what level, and who is asking. It says nothing about the person it is sent to, and a verifier sends the same one to everyone. A document, not a protocol: how it travels is not said here.",
   "type": "object",
@@ -15,7 +15,7 @@
     }
   },
   "properties": {
-    "schema_version": { "const": "0.2.0" },
+    "schema_version": { "const": "0.3.0" },
     "cut_profile_id": {
       "type": "string",
       "minLength": 8,

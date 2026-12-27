@@ -37,6 +37,12 @@ jobs:
                   "match-report.schema.json",
                   "match-request.schema.json",
               ],
+              "v0.3": [
+                  "fit-profile.schema.json",
+                  "cut-profile.schema.json",
+                  "match-report.schema.json",
+                  "match-request.schema.json",
+              ],
           }
 
           failures = []

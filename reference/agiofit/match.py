@@ -16,12 +16,24 @@ from pathlib import Path
 from typing import Iterable
 
 from .checks import SCHEMA_VERSION, check_disclosure_defaults, check_numbers
+from .codes import (
+    ALREADY_RETURNED,
+    FROM_HISTORY,
+    NOT_MEASURED,
+    OUTSIDE_LIMIT,
+    TOO_TIGHT,
+    UNMEASURED,
+    UNPUBLISHED,
+    Notice,
+    about_names,
+)
 from .mapping import (
     ZONE_MAPPINGS,
     BODY_KEY_BY_CATEGORY,
     MAPPED_ZONES,
     KNOWN_BODY_KEYS,
     HEMMED_ZONES,
+    LENGTH_ZONES,
     PREFERENCE_SHIFT,
     RIGID_GIRTHS,
     STRETCH_CLASS_FRACTION,
@@ -275,7 +287,7 @@ def answer(
     return recommend(profile, garment, disclosure_level=level)
 
 
-def _version_notes(profile: dict, garment: dict) -> list[str]:
+def _version_notes(profile: dict, garment: dict) -> list[Notice]:
     """Refuse a different major version, note a newer minor one.
 
     A major difference means fields have moved or gone, so reading the document
@@ -294,7 +306,10 @@ def _version_notes(profile: dict, garment: dict) -> list[str]:
     notes = []
     mine_parts = [int(p) for p in SCHEMA_VERSION.split(".")]
     mine = compat(mine_parts)
-    for kind, doc in (("fit profile", profile), ("cut profile", garment)):
+    for kind, doc, newer in (
+        ("fit profile", profile, "profile_version_newer"),
+        ("cut profile", garment, "garment_version_newer"),
+    ):
         declared = str(doc.get("schema_version", ""))
         parts = declared.split(".")
         if not declared or not parts[0].isdigit():
@@ -308,10 +323,7 @@ def _version_notes(profile: dict, garment: dict) -> list[str]:
                 f"{SCHEMA_VERSION} and cannot read across that difference."
             )
         if len(nums) > 2 and nums[2] > mine_parts[2]:
-            notes.append(
-                f"The {kind} is version {declared}, newer than the {SCHEMA_VERSION} "
-                "this implementation knows. Anything added since was ignored."
-            )
+            notes.append(Notice(newer))
     return notes
 
 
@@ -481,7 +493,11 @@ class ExplanationLine:
     critical: bool = False
     ease_cm: float | None = None
     intended_ease_cm: tuple[float, float] | None = None
-    note: str | None = None
+    # Why there is no judgement, for a zone that has none.
+    reason: str | None = None
+    # Whether the reason speaks about a layer the person listed whole in never_share. Such a line
+    # stays on the report, for the person, and is never serialised.
+    withheld: bool = False
 
 
 @dataclass
@@ -490,11 +506,16 @@ class MatchReport:
     recommended_size: str | None
     confidence: float
     disclosure_level: str = "result_only"
+    # How well the recommended size meets its ease bands, or None if no size is named or none was
+    # compared. On the scale of the alternatives' scores, and serialised where they are.
+    recommended_score: float | None = None
+    # One marked "withheld" was set aside for a reason the person keeps private. It stays on the
+    # report, for them, and is never serialised.
     alternatives: list[dict] = field(default_factory=list)
     explanation: list[ExplanationLine] = field(default_factory=list)
     based_on: dict = field(default_factory=dict)
-    caveats: list[str] = field(default_factory=list)
-    improve_by: list[str] = field(default_factory=list)
+    caveats: list[Notice] = field(default_factory=list)
+    improve_by: list[Notice] = field(default_factory=list)
     computed_at: str = ""
     correctable: bool = True
     # Zones whose explanation never leaves, because the person listed their measurement in
@@ -503,9 +524,9 @@ class MatchReport:
     # Body measurements under names this implementation does not know. Kept on the report and
     # named by to_json only where an explanation is sent.
     unknown_measurements: list[str] = field(default_factory=list)
-    # Sentences that speak about a layer the person listed whole in never_share: caveats, and
-    # notes on alternatives or explanation lines. Kept on the report and never serialised.
-    withheld_sentences: list[str] = field(default_factory=list)
+    # The caveats that speak about a layer the person listed whole in never_share. Kept on the
+    # report and never serialised.
+    withheld_caveats: list[Notice] = field(default_factory=list)
     # Whether the bands of the explanation stay on the report at every level: they carry the
     # preferences and the history, and the person listed one of them in never_share.
     withheld_bands: bool = False
@@ -524,6 +545,10 @@ class MatchReport:
         naming the levels that allow them, and a level this code does not know is refused, so a
         typo can only ever stop an answer, never widen it.
 
+        The score of an alternative leaves with them, from scoped up. It is computed from the same
+        distances: on a jumper in five ordinary sizes, the scores at explained gave the chest back
+        within a few millimetres. The order of the alternatives is left as it is.
+
         The band a zone was judged against leaves only at full. It is the garment's, moved by the
         person's preferences and by what their history taught, and the shop knows the band it
         published: Luca's shoulders at 0.5 to 2.5 cm, against the 0 to 2 of the Oxford, told it
@@ -540,13 +565,13 @@ class MatchReport:
         the verifier what the profile holds, and nothing more.
 
         A layer the person listed whole in never_share is not told through what the report says
-        either. A caveat, or the note of an alternative or of an explanation line, that speaks
-        about it stays on the report, for the person, and an alternative goes with its note: its
-        score, often the highest, would say that it was set aside. From explained up one sentence
+        either. A caveat, or the reason of an alternative or of an explanation line, that speaks
+        about it stays on the report, for the person, and an alternative goes with its reason: its
+        score, often the highest, would say that it was set aside. From explained up one caveat
         says that part of the reasoning was kept back; at result_only nothing, as for the zones.
         """
         level = _checked_level(self.disclosure_level, "This report")
-        held = set(self.withheld_sentences)
+        held = set(self.withheld_caveats)
         caveats = [caveat for caveat in self.caveats if caveat not in held]
         out = {
             "schema_version": SCHEMA_VERSION,
@@ -557,21 +582,26 @@ class MatchReport:
             "confidence": round(self.confidence, 2),
             "correctable": True,
             "based_on": self.based_on,
-            "caveats": caveats,
-            "improve_by": self.improve_by,
+            "caveats": [caveat.to_json() for caveat in caveats],
+            "improve_by": [suggestion.to_json() for suggestion in self.improve_by],
         }
         if level == "result_only":
             del out["based_on"], out["improve_by"]
             return out
-        alternatives = [alt for alt in self.alternatives if alt.get("note") not in held]
-        out["alternatives"] = alternatives
         numeric = level in ("scoped", "full")
+        if numeric and self.recommended_score is not None:
+            out["recommended_score"] = self.recommended_score
+        out["alternatives"] = [
+            {key: value for key, value in alt.items() if numeric or key != "score"}
+            for alt in self.alternatives
+            if not alt.get("withheld")
+        ]
         lines = []
         band_kept_back = False
         for line in self.explanation:
-            if line.zone in self.withheld_zones or line.note in held:
+            if line.zone in self.withheld_zones or line.withheld:
                 continue
-            d = {k: v for k, v in asdict(line).items() if v is not None}
+            d = {k: v for k, v in asdict(line).items() if v is not None and k != "withheld"}
             if not numeric:
                 d.pop("ease_cm", None)
                 d.pop("intended_ease_cm", None)
@@ -584,21 +614,20 @@ class MatchReport:
             lines.append(d)
         out["explanation"] = lines
         # Said only where an explanation is sent: at result_only there is nothing to withhold,
-        # and any of these sentences would only tell the verifier something about the profile.
+        # and any of these would only tell the verifier something about the profile.
         told = []
         if any(line.zone in self.withheld_zones for line in self.explanation):
-            told.append("Some zones are not explained here, at the person's request.")
-        # A sentence is held back only once it is in the report, so any at all is one fewer; a
-        # band kept back at full is reasoning kept back too.
-        if held or band_kept_back:
-            told.append("Some of the reasoning is not given here, at the person's request.")
-        if self.unknown_measurements:
-            told.append(
-                "The profile has measurements under names this implementation does not know, "
-                "so they were not used: " + ", ".join(self.unknown_measurements) + "."
-            )
-        if told:
-            out["caveats"] = caveats + told
+            told.append(Notice("zones_kept_private"))
+        # A band kept back at full is reasoning kept back too.
+        if (
+            held
+            or band_kept_back
+            or any(alt.get("withheld") for alt in self.alternatives)
+            or any(line.withheld for line in self.explanation)
+        ):
+            told.append(Notice("reasons_kept_private"))
+        told += about_names("profile_measurements_unknown", self.unknown_measurements)
+        out["caveats"] += [notice.to_json() for notice in told]
         return out
 
 
@@ -743,7 +772,7 @@ def _distinct_sizes(garment: dict) -> dict:
     return dict(garment, sizes=kept)
 
 
-def _one_label_for_two(garment: dict) -> list[str]:
+def _one_label_for_two(garment: dict) -> list[Notice]:
     """The caveat for a label that stands for more than one size, or nothing.
 
     The answer names a label, so a label standing for two different garments makes the answer
@@ -759,12 +788,21 @@ def _one_label_for_two(garment: dict) -> list[str]:
             repeated.add(first[key])
         else:
             first[key] = str(size["size_label"]).strip()
-    if not repeated:
-        return []
-    return [
-        "The garment lists more than one size under the same label, so the "
-        "recommendation does not identify a single size: " + ", ".join(sorted(repeated)) + "."
+    return [Notice("duplicate_size_labels", tuple(sorted(repeated)))] if repeated else []
+
+
+def _out_of_stock(garment: dict, label: str) -> bool:
+    """Whether the size that goes by this label, every one of them if more do, is out of stock.
+
+    Only an out_of_stock counts: a garment that says nothing about availability, or says it does
+    not know, has not said that the size cannot be bought.
+    """
+    stock = [
+        size.get("availability")
+        for size in garment.get("sizes", [])
+        if _label_key(size["size_label"]) == _label_key(label)
     ]
+    return bool(stock) and all(availability == "out_of_stock" for availability in stock)
 
 
 def _reference_key(reference: object) -> str | None:
@@ -822,10 +860,42 @@ OUTCOME_DIRECTION = {
 }
 
 # Which way, and how far, a per-zone verdict pushes the ease of that zone.
-VERDICT_DIRECTION = {"too_tight": 1.0, "snug": 0.5, "right": 0.0, "roomy": -0.5, "too_loose": -1.0}
+VERDICT_DIRECTION = {
+    "too_tight": 1.0,
+    "snug": 0.5,
+    "right": 0.0,
+    "roomy": -0.5,
+    "too_loose": -1.0,
+    "too_short": 1.0,
+    "short": 0.5,
+    "long": -0.5,
+    "too_long": -1.0,
+}
 
 # The direction of a flaw, from the verdict that names it. "right" names no flaw.
-FLAW_DIRECTION = {"too_tight": "tight", "snug": "tight", "roomy": "loose", "too_loose": "loose"}
+# For a length, tight is too little of it and loose too much.
+FLAW_DIRECTION = {
+    "too_tight": "tight",
+    "snug": "tight",
+    "roomy": "loose",
+    "too_loose": "loose",
+    "too_short": "tight",
+    "short": "tight",
+    "long": "loose",
+    "too_long": "loose",
+}
+
+# The judgements that say a size does not fit at a zone, and those that say it nearly does.
+CLEARLY_WRONG = frozenset({"too_tight", "too_loose", "too_short", "too_long"})
+SLIGHTLY_OFF = frozenset({"snug", "roomy", "short", "long"})
+
+# The same judgement of a length, in the words of a length.
+LENGTH_WORDS = {
+    "too_tight": "too_short",
+    "snug": "short",
+    "roomy": "long",
+    "too_loose": "too_long",
+}
 
 # How much a flaw counts when the person has already kept a garment despite it, in that
 # zone and in that direction. Half is a choice, not a measurement: one number to change
@@ -1002,6 +1072,8 @@ class _Candidate:
     guessed: dict[str, str]
     # Whether the size leaves out a measurement that decides the fit and that others publish.
     incomplete: bool
+    # The size as the garment has it.
+    size: dict
 
 
 def _clearly_wrong(
@@ -1020,9 +1092,9 @@ def _clearly_wrong(
     return [
         line
         for line in lines
-        if line.assessment in ("too_tight", "too_loose")
+        if line.assessment in CLEARLY_WRONG
         and FLAW_DIRECTION[line.assessment] not in tolerated.get(line.zone, ())
-        and not (line.assessment == "too_loose" and line.zone in HEMMED_ZONES)
+        and not (FLAW_DIRECTION[line.assessment] == "loose" and line.zone in HEMMED_ZONES)
     ]
 
 
@@ -1047,7 +1119,7 @@ def _no_size_closer(
     """
     zones = []
     for line in best.lines:
-        if not line.critical or line.assessment not in ("snug", "roomy"):
+        if not line.critical or line.assessment not in SLIGHTLY_OFF:
             continue
         direction = FLAW_DIRECTION[line.assessment]
         if direction in tolerated.get(line.zone, ()):
@@ -1077,7 +1149,7 @@ def _cannot_be_let_out(
     size at all, because the generic band of a girth starts at six.
     """
     return any(
-        line.critical and line.assessment == "too_tight" and line.zone not in guessed
+        line.critical and FLAW_DIRECTION[line.assessment] == "tight" and line.zone not in guessed
         for line in _clearly_wrong(lines, tolerated)
     )
 
@@ -1096,7 +1168,7 @@ def _breaks_a_constraint(
     """
     for line in lines:
         missed = guessed.get(line.zone)
-        if missed is None and line.assessment in ("too_tight", "too_loose"):
+        if missed is None and line.assessment in CLEARLY_WRONG:
             missed = FLAW_DIRECTION[line.assessment]
         if missed == "loose" and line.zone in HEMMED_ZONES:
             continue
@@ -1139,23 +1211,6 @@ def _assess(ease: float, lo: float, hi: float, slack: float, give: float = 0.0) 
 
 # --------------------------------------------------------------------------- the matcher
 
-# The two reasons a zone goes unevaluated, as its explanation line says them.
-UNPUBLISHED = "the garment does not publish this measurement"
-UNMEASURED = "no matching body measurement in the profile"
-
-# Why a size is not a candidate, as the note of its alternative says it. "Kept private" is for the
-# person alone: a reason that rests on a measurement they listed in never_share, and so the size
-# with it, never leaves the report.
-RETURNED = "Already returned for this garment."
-INCOMPLETE = "Not measured at a zone that decides the fit and that other sizes publish."
-TOO_TIGHT = "Too tight where it cannot be let out."
-OUTSIDE_LIMIT = "Outside a limit the person has set."
-KEPT_PRIVATE = " The zone is one the person keeps private."
-
-# The sizes the person has sent back, as a caveat names them. Said the same way whether the answer
-# was computed from measurements or from past purchases.
-REMOVED = "Sizes already returned for this exact garment were removed from the candidates: "
-
 
 def recommend(
     profile: dict,
@@ -1177,25 +1232,28 @@ def recommend(
     withheld_zones = _withheld_zones(profile, garment.get("category", ""))
     # What the report says about a layer the person listed whole in never_share stays on the
     # report, for the person, and to_json keeps it from the verifier. With the history listed,
-    # "Sizes already returned for this exact garment were removed from the candidates: 41."
-    # used to tell the shop, at every level, which size the person had sent back.
+    # returned_sizes_removed and its 41 would tell the shop, at every level, which size the
+    # person had sent back.
     never = _never_shared(profile)
-    held_back: list[str] = []
+    held_back: list[Notice] = []
 
-    def about(sentence: str, *layers: str) -> str:
-        """The sentence, held back from the verifier if it speaks about a layer kept private."""
-        if never.intersection(layers):
-            held_back.append(sentence)
-        return sentence
+    def private(*layers: str) -> bool:
+        return bool(never.intersection(layers))
 
-    def about_zones(sentence: str, zones: Iterable[str]) -> str:
-        """The sentence, held back if every zone it rests on is one the person keeps private.
+    def about(caveat: Notice, *layers: str) -> Notice:
+        """The caveat, held back from the verifier if it speaks about a layer kept private."""
+        if private(*layers):
+            held_back.append(caveat)
+        return caveat
+
+    def about_zones(caveat: Notice, zones: Iterable[str]) -> Notice:
+        """The caveat, held back if every zone it rests on is one the person keeps private.
 
         It names none of them, but with the others explained beside it, it does not need to.
         """
         if withheld_zones and set(zones) <= set(withheld_zones):
-            held_back.append(sentence)
-        return sentence
+            held_back.append(caveat)
+        return caveat
 
     category = garment.get("category", "")
     flat = garment.get("measurement_method") == "flat_laid"
@@ -1215,12 +1273,19 @@ def recommend(
     tolerated = _tolerances(profile, garment)
     ruled_out = {m.zone: _ruled_out(profile, category, m.zone) for m in ZONE_MAPPINGS}
 
-    caveats: list[str] = list(version_notes)
-    improve_by: list[str] = []
+    caveats: list[Notice] = list(version_notes)
     # The zones judged against a category default because the garment declares no usable band
     # for them. A set, since the band belongs to the document and not to a size.
     supposed_bands: set[str] = set()
-    reversed_ease_zones: set[str] = set()
+    # The zones whose declared band no value can satisfy. Read from the garment and not from the
+    # comparison: named only where something was compared, they would say which measurements the
+    # profile has.
+    reversed_ease_zones = sorted(
+        zone
+        for zone, band in declared_ease.items()
+        if zone in MAPPED_ZONES
+        and _cm(band["min"], band["unit"]) > _cm(band["max"], band["unit"])
+    )
     # What the garment leaves unsaid and the comparison assumes instead: a fabric that does not
     # stretch, a production tolerance of 1 cm. Counted only where the assumption was used, on a
     # girth for the fabric and on a measurement without a tolerance of its own for the tolerance,
@@ -1284,7 +1349,7 @@ def recommend(
                             zone=mapping.zone,
                             assessment="unknown",
                             critical=is_critical,
-                            note=UNPUBLISHED,
+                            reason=UNPUBLISHED,
                         )
                     )
                 continue
@@ -1294,7 +1359,7 @@ def recommend(
                         zone=mapping.zone,
                         assessment="unknown",
                         critical=is_critical,
-                        note=UNMEASURED,
+                        reason=UNMEASURED,
                     )
                 )
                 continue
@@ -1323,14 +1388,11 @@ def recommend(
                 assumed_stretch = True
 
             band = declared_ease.get(mapping.zone)
-            if band is not None and _cm(band["min"], band["unit"]) > _cm(
-                band["max"], band["unit"]
-            ):
+            if mapping.zone in reversed_ease_zones:
                 # An empty interval is not a typo whose intention is known: it is a
                 # document asserting something impossible. Swapping the two numbers
                 # would be guessing, so the declared ease is treated as absent and
                 # the fallback is paid for like any other.
-                reversed_ease_zones.add(mapping.zone)
                 band = None
             if band is not None:
                 lo = _cm(band["min"], band["unit"])
@@ -1384,7 +1446,11 @@ def recommend(
             lines.append(
                 ExplanationLine(
                     zone=mapping.zone,
-                    assessment=assessment,
+                    assessment=(
+                        LENGTH_WORDS.get(assessment, assessment)
+                        if mapping.zone in LENGTH_ZONES
+                        else assessment
+                    ),
                     critical=is_critical,
                     ease_cm=round(ease, 1),
                     intended_ease_cm=(round(lo, 1), round(hi, 1)),
@@ -1393,10 +1459,12 @@ def recommend(
 
         if weight_total == 0:
             continue
+        # Whether the size is in stock is not weighed: the score says how it fits. It used to be
+        # halved when it was not, and then the answer named the second best. A shop that says one
+        # size after another is sold out would read the best and the second from two answers, and
+        # know more of the body than either tells.
         score = 1.0 / (1.0 + penalty / weight_total)
-        if size.get("availability") == "out_of_stock":
-            score *= 0.5
-        scored.append(_Candidate(score, label, lines, guessed, incomplete))
+        scored.append(_Candidate(score, label, lines, guessed, incomplete, size))
 
     scored.sort(key=lambda c: -c.score)
     measured = scored
@@ -1441,12 +1509,14 @@ def recommend(
     scored = candidates or left or rejected
     scored = [c for c in scored if not c.incomplete] or scored
 
-    computed_at = now.isoformat(timespec="seconds")
+    # The day and no more, in UTC: a time to the second is the same in reports computed together
+    # for two verifiers, and lets them recognise one person (spec/04-privacy.md, DI2).
+    computed_at = now.astimezone(timezone.utc).date().isoformat()
 
     if not scored:
         # Cold start: nothing to compare numerically. Fall back on what the person actually wore.
         # This path is the whole argument for the history layer — it works with zero measurements.
-        label, conf, notes, purchases, removed = _history_only_size(
+        label, conf, why_none, purchases, removed = _history_only_size(
             profile, garment, returned_labels
         )
         # Which side is empty decides who is being told to do something. Blaming the
@@ -1456,23 +1526,26 @@ def recommend(
             size.get("finished_measurements") for size in garment.get("sizes", [])
         )
         nothing_to_compare = (
-            "No zone could be compared: this garment publishes no measurements."
+            Notice("garment_without_measurements")
             if not garment_has_measurements
-            else about(
-                "No zone could be compared: the profile has no measurements this garment can be "
-                "matched against.",
-                "body",
-            )
+            else about(Notice("profile_without_usable_measurements"), "body")
         )
+        if label is not None:
+            line = ExplanationLine(
+                "overall", "unknown", reason=FROM_HISTORY, withheld=private("history")
+            )
+        elif not garment_has_measurements:
+            line = ExplanationLine("overall", "unknown", reason=UNPUBLISHED)
+        else:
+            line = ExplanationLine(
+                "overall", "unknown", reason=UNMEASURED, withheld=private("body")
+            )
         return MatchReport(
             cut_profile_id=garment.get("cut_profile_id", ""),
             recommended_size=label,
             confidence=conf,
             disclosure_level=disclosure_level,
-            explanation=[
-                ExplanationLine(zone="overall", assessment="unknown", note=about(n, "history"))
-                for n in notes
-            ],
+            explanation=[line],
             # The answer rests on the purchases it was derived from, all of the garment's brand, or
             # of the garment itself when it names none: any other is refused here, and nothing was
             # compared.
@@ -1486,25 +1559,23 @@ def recommend(
             ),
             caveats=(
                 [nothing_to_compare]
-                + ([about("Answer derived from past purchases alone.", "history")] if label else [])
+                + ([about(Notice("history_only"), "history")] if label else [])
                 + (
-                    [about(REMOVED + ", ".join(removed) + ".", "history")]
+                    [about(Notice("returned_sizes_removed", tuple(removed)), "history")]
                     if label and removed
                     else []
                 )
-                # Explanation is withheld at result_only, so a reason that lives only
-                # there is a reason the reader never gets. With no size named, the notes
-                # say why the history could not be used; with one named, they count the
-                # purchases behind it, and that count stays out of a result_only answer.
-                + ([] if label else notes)
+                # With no size named, why the history could not be used.
+                + [about(notice, "history") for notice in why_none]
                 + version_notes
                 + _one_label_for_two(garment)
+                + ([Notice("size_out_of_stock")] if label and _out_of_stock(garment, label) else [])
             ),
             improve_by=_improvements(body, profile, garment),
             computed_at=computed_at,
             withheld_zones=withheld_zones,
             unknown_measurements=unknown_measurements,
-            withheld_sentences=held_back,
+            withheld_caveats=held_back,
         )
 
     best = scored[0]
@@ -1532,11 +1603,8 @@ def recommend(
     if confidence > ceiling:
         confidence = ceiling
         caveats.append(
-            about(
-                "Some of the measurements used were estimated from size labels, so confidence is "
-                "capped as it is for an answer drawn from purchase history alone.",
-                "body",
-            )
+            # Capped as it is for an answer drawn from purchase history alone.
+            about(Notice("measurements_estimated"), "body")
         )
 
     # An answer is held to its own explanation. A size named while the explanation calls it too
@@ -1556,108 +1624,47 @@ def recommend(
         ]
         if misfits:
             confidence = min(confidence, COLD_START_CEILING)
-            caveats.append(
-                about_zones(
-                    "The recommended size is clearly too tight or too loose somewhere: it is the "
-                    "closest size, not one that fits.",
-                    misfits,
-                )
-            )
+            caveats.append(about_zones(Notice("closest_size_only"), misfits))
         elif doubts:
             confidence = min(confidence, COLD_START_CEILING)
-            caveats.append(
-                about_zones(
-                    "Nothing says how much ease this kind of garment is meant to have somewhere, "
-                    "and the recommended size is outside a generic range there: it may be meant "
-                    "to fit that way, and it may not.",
-                    doubts,
-                )
-            )
+            caveats.append(about_zones(Notice("outside_generic_ease"), doubts))
         elif confidence >= NAMED_FROM and (
             at_the_end := _no_size_closer(best, measured, tolerated, supposed_bands, category)
         ):
             # The confidence stays: it says how sure the choice among these sizes is, and it is.
-            caveats.append(
-                about_zones(
-                    "The recommended size is somewhat tight or loose at a zone that decides the "
-                    "fit, and no size of this garment comes closer there.",
-                    at_the_end,
-                )
-            )
+            caveats.append(about_zones(Notice("critical_zone_off"), at_the_end))
 
     if supposed_bands:
-        caveats.append(
-            "The garment does not publish an intended ease for every zone; category defaults were used."
-        )
+        caveats.append(Notice("intended_ease_missing"))
     # About the garment, not the profile, so said at every level.
     if assumed_stretch:
-        caveats.append(
-            "The garment does not say whether its fabric stretches, so it was judged as if it "
-            "did not."
-        )
+        caveats.append(Notice("stretch_missing"))
     if assumed_tolerance:
-        caveats.append("The garment does not declare a production tolerance, so 1 cm was assumed.")
+        caveats.append(Notice("tolerance_missing"))
     caveats += _one_label_for_two(garment)
-    if reversed_ease_zones:
-        caveats.append(
-            "The garment declares an intended ease whose minimum exceeds its maximum, "
-            "so no value could satisfy it. Category defaults were used instead for: "
-            + ", ".join(sorted(reversed_ease_zones))
-            + "."
-        )
-    if unused_keys:
-        caveats.append(
-            "The garment publishes measurements this implementation does not use: "
-            + ", ".join(unused_keys)
-            + "."
-        )
+    caveats += about_names("intended_ease_reversed", reversed_ease_zones)
+    caveats += about_names("garment_measurements_not_used", unused_keys)
     if not crit:
-        caveats.append(
-            "This implementation has no critical zones for this category, so nothing in the "
-            "answer was weighted as harder to alter than the rest."
-        )
-    if unreachable_critical:
-        caveats.append(
-            "These zones count as critical here, but this implementation has no mapping for "
-            "them and did not evaluate them: " + ", ".join(unreachable_critical) + "."
-        )
-    if unused_ease_zones:
-        caveats.append(
-            "The garment declares an intended ease for zones this implementation does not use: "
-            + ", ".join(unused_ease_zones)
-            + "."
-        )
-    # Which side is missing decides what the caveat says, as in the cold start. A zone the
+        caveats.append(Notice("no_critical_zones_for_category"))
+    caveats += about_names("critical_zones_not_supported", unreachable_critical)
+    caveats += about_names("intended_ease_not_used", unused_ease_zones)
+    # Which side is missing decides which caveat it is, as in the cold start. A zone the
     # garment does not publish is named at every level, critical or not, since the garment is the
     # shop's own; one the profile lacks is named only where an explanation is sent, since naming
     # it here would tell the verifier what the profile lacks. A shirt without its shoulders used
     # to be put down to the profile, which had them.
-    unpublished = sorted(
-        line.zone for line in best_lines if line.note == UNPUBLISHED and line.critical
+    unpublished = sorted(line.zone for line in best_lines if line.reason == UNPUBLISHED)
+    decisive = {line.zone for line in best_lines if line.critical}
+    caveats += about_names(
+        "critical_zones_not_published", [zone for zone in unpublished if zone in decisive]
     )
-    if unpublished:
-        caveats.append(
-            "The garment does not publish a measurement for these critical zones, so they were "
-            "not evaluated: " + ", ".join(unpublished) + "."
-        )
-    left_out = sorted(
-        line.zone for line in best_lines if line.note == UNPUBLISHED and not line.critical
+    caveats += about_names(
+        "zones_not_published", [zone for zone in unpublished if zone not in decisive]
     )
-    if left_out:
-        caveats.append(
-            "The garment does not publish a measurement for these zones, so they were not "
-            "evaluated: " + ", ".join(left_out) + "."
-        )
-    if any(line.note == UNMEASURED for line in best_lines):
-        caveats.append(
-            about(
-                "Some zones could not be evaluated because the profile has no matching "
-                "measurement.",
-                "body",
-            )
-        )
+    if any(line.reason == UNMEASURED for line in best_lines):
+        caveats.append(about(Notice("profile_measurements_missing"), "body"))
     if confidence < 0.4:
-        caveats.append("Low confidence: treat this as a starting point, not an answer.")
+        caveats.append(Notice("low_confidence"))
 
     left_aside = sorted(
         {
@@ -1669,83 +1676,64 @@ def recommend(
     if left_aside:
         # About the garment, so said at every level, and of every such size, whatever else was
         # found about it: which of them had another reason is the person's.
-        caveats.append(
-            "These sizes leave out a measurement that decides the fit and that other sizes "
-            "publish, so they were not candidates: " + ", ".join(left_aside) + "."
-        )
+        caveats.append(Notice("sizes_incomplete", tuple(left_aside)))
     if rejected and not all_returned:
-        caveats.append(
-            about(REMOVED + ", ".join(sorted(c.label for c in rejected)) + ".", "history")
-        )
+        sent_back = tuple(sorted({c.label for c in rejected}))
+        caveats.append(about(Notice("returned_sizes_removed", sent_back), "history"))
     if all_returned:
         # Every size on offer has already come back. Naming one anyway would be
         # worse than naming none, and the person is owed the reason rather than
         # a silent shrug.
-        caveats.append(
-            about(
-                "Every size of this garment has already been returned by this person. "
-                "No size is named, deliberately.",
-                "history",
-            )
-        )
+        caveats.append(about(Notice("no_size_all_returned"), "history"))
     if nothing_fits:
         # The same, for sizes too tight where they cannot be let out, outside a constraint the
         # person declared or not measured enough, and the reason goes out at every level: without
         # it a result_only answer reads as not knowing, when what is known is that nothing here
         # fits. It names no zone and no preference, and it is held back when it speaks about
         # something the person keeps to themselves: the sizes are judged against the body, a
-        # constraint is a preference, and "every other size" says that some came back.
+        # constraint is a preference, and where some sizes came back the garment has one more
+        # than these reasons account for.
         by_constraint = OUTSIDE_LIMIT in unfit.values()
-        reasons = (
-            (["too tight where it cannot be let out"] if TOO_TIGHT in unfit.values() else [])
-            + (["outside a limit the person has set"] if by_constraint else [])
-            + (["not measured where it decides the fit"] if unmeasured else [])
-        )
-        reason = (
-            reasons[0]
-            if len(reasons) == 1
-            else "either " + ", ".join(reasons[:-1]) + " or " + reasons[-1]
-        )
-        sentence = about(
-            ("Every other size" if rejected else "Every size")
-            + " of this garment is "
-            + reason
-            + ". No size is named, deliberately.",
+        reasons = [why for why in (TOO_TIGHT, OUTSIDE_LIMIT) if why in unfit.values()]
+        reasons += [NOT_MEASURED] if unmeasured else []
+        nothing = about(
+            Notice("no_size_fits", tuple(reasons)),
             *(["preferences"] if by_constraint else []),
             *(["history"] if rejected else []),
         )
         if any(does_not_fit(c, shown(c.lines)) is None for c in unfit):
-            held_back.append(sentence)
-        caveats.append(sentence)
+            held_back.append(nothing)
+        caveats.append(nothing)
     if all_returned or nothing_fits:
         # The reason has just been given, and "not enough signal" would be false next to it.
         recommended = None
     else:
         recommended = best.label if confidence >= NAMED_FROM else None
         if recommended is None:
-            caveats.append(
-                "Not enough signal to name a size. Returning alternatives only, deliberately."
-            )
+            caveats.append(Notice("no_size_low_signal"))
+        elif _out_of_stock({"sizes": [best.size]}, best.label):
+            caveats.append(Notice("size_out_of_stock"))
 
     def set_aside(size: _Candidate) -> dict:
         """A size that was not a candidate, as an alternative that says why.
 
         What the garment left out comes first, because it is the shop's own and gives nothing
-        away. A reason that rests only on a measurement the person keeps private is written
-        differently, for them, and held back: "Too tight where it cannot be let out." said of
-        each size of a sweater, whose only critical zone is the chest, was a judgement of the
-        chest they had asked to keep.
+        away. A reason that speaks about a layer the person keeps private marks the size as
+        withheld, and so does one that rests only on a measurement they keep private: too tight to
+        alter, said of each size of a sweater, whose only critical zone is the chest, was a
+        judgement of the chest they had asked to keep.
         """
+        withheld = False
         if size.incomplete:
-            note = INCOMPLETE
+            reason = NOT_MEASURED
         elif size in rejected:
-            note = about(RETURNED, "history")
+            reason, withheld = ALREADY_RETURNED, private("history")
         elif (why := does_not_fit(size, shown(size.lines))) is not None:
-            note = about(why, *(["preferences"] if why == OUTSIDE_LIMIT else []))
+            reason, withheld = why, why == OUTSIDE_LIMIT and private("preferences")
         else:
-            note = unfit[size] + KEPT_PRIVATE
-            held_back.append(note)
-        return {"size_label": size.label, "score": round(size.score, 2), "note": note}
+            reason, withheld = unfit[size], True
+        aside = {"size_label": size.label, "score": round(size.score, 2), "reason": reason}
+        return {**aside, "withheld": True} if withheld else aside
 
     # The closest size comes first among them when it is not the one named: an answer too unsure
     # to name a size used to list the others and leave out the best.
@@ -1757,6 +1745,7 @@ def recommend(
     return MatchReport(
         cut_profile_id=garment.get("cut_profile_id", ""),
         recommended_size=recommended,
+        recommended_score=None if recommended is None else round(best.score, 2),
         confidence=confidence,
         disclosure_level=disclosure_level,
         alternatives=[{"size_label": c.label, "score": round(c.score, 2)} for c in offered]
@@ -1775,7 +1764,7 @@ def recommend(
         computed_at=computed_at,
         withheld_zones=withheld_zones,
         unknown_measurements=unknown_measurements,
-        withheld_sentences=held_back,
+        withheld_caveats=held_back,
         withheld_bands=bool(never.intersection(("preferences", "history"))),
     )
 
@@ -1933,7 +1922,7 @@ def _confidence(
     return max(0.0, min(1.0, round(raw, 3)))
 
 
-def _improvements(body: dict, profile: dict, garment: dict) -> list[str]:
+def _improvements(body: dict, profile: dict, garment: dict) -> list[Notice]:
     """What the person could add, or take again, to make the next answer better.
 
     It asks only for the measurements this garment uses, critical zones first. It used to go
@@ -1942,13 +1931,13 @@ def _improvements(body: dict, profile: dict, garment: dict) -> list[str]:
     shoulders, the two zones a shirt cannot be let out at.
 
     It leaves only from explained up, and even there it never names a measurement the person
-    listed in never_share, and none at all when the whole body layer is listed. "Re-measure with
-    a tape: hip_circumference" told the verifier that the profile holds the hips the person had
+    listed in never_share, and none at all when the whole body layer is listed. A remeasure with
+    hip_circumference would tell the verifier that the profile holds the hips the person had
     kept to themselves, and that they were taken from memory. Nor does it ask for a history the
     person listed: offered only when the history is empty, the suggestion told the verifier, by
     its absence, that there is one.
     """
-    out: list[str] = []
+    out: list[Notice] = []
     never = _never_shared(profile)
 
     def nameable(key: str) -> bool:
@@ -1967,8 +1956,8 @@ def _improvements(body: dict, profile: dict, garment: dict) -> list[str]:
     )
     needed = [body_key(category, m.zone) for m in used]
     missing = [k for k in needed if k not in body and nameable(k)]
-    for key in missing[:3]:
-        out.append(f"Add a measurement for {key.replace('_', ' ')}.")
+    if missing:
+        out.append(Notice("add_measurements", tuple(missing[:3])))
     weak = [
         k
         for k in needed
@@ -1977,9 +1966,9 @@ def _improvements(body: dict, profile: dict, garment: dict) -> list[str]:
         and nameable(k)
     ]
     if weak:
-        out.append(f"Re-measure with a tape: {', '.join(weak[:3])}.")
+        out.append(Notice("remeasure", tuple(weak[:3])))
     if not profile.get("history") and "history" not in never:
-        out.append("Record how past garments actually fitted — it is the strongest signal available.")
+        out.append(Notice("record_outcomes"))
     return out
 
 
@@ -2031,7 +2020,7 @@ def _labels_by_size(garment: dict) -> list[str]:
 
 def _history_only_size(
     profile: dict, garment: dict, returned_labels: set[str]
-) -> tuple[str | None, float, list[str], int, list[str]]:
+) -> tuple[str | None, float, list[Notice], int, list[str]]:
     """Guess a size from past outcomes alone, with no body measurements at all.
 
     Only same-brand history is trusted here: a size label from one brand says almost nothing about
@@ -2046,7 +2035,8 @@ def _history_only_size(
     too small and a 42 returned as too large used to answer 42.
 
     The number of purchases the size was derived from comes back with it: they are what the answer
-    rests on, and no others. So do the sizes left out because they had been returned.
+    rests on, and no others. So do the sizes left out because they had been returned and, when no
+    size comes out, the reasons why.
     """
     labels = _labels_by_size(garment)
     # Where each label stands, as _label_key reads it: the first, if two read alike.
@@ -2093,23 +2083,15 @@ def _history_only_size(
 
     if not candidates:
         if removed:
-            notes = [
-                "Every size that past purchases point to has already been returned for this "
-                "garment. No size is named, deliberately."
-            ]
+            why = [Notice("no_size_history_returned")]
         elif brand:
-            notes = ["No usable purchase history for this brand and category."]
+            why = [Notice("no_history_for_brand")]
         else:
-            notes = [
-                "The garment names no brand, so only past purchases of this very garment could "
-                "say something about its sizes, and there are none that do."
-            ]
+            # Without a brand, only purchases of this very garment could have said something.
+            why = [Notice("no_history_for_garment")]
         if crossed_systems:
-            notes.append(
-                f"History for this {'brand' if brand else 'garment'} exists but is labelled in a "
-                "different size system, so it was not used."
-            )
-        return None, 0.0, notes, 0, sorted(removed)
+            why.append(Notice("history_other_size_system"))
+        return None, 0.0, why, 0, sorted(removed)
 
     candidates.sort(reverse=True)  # most recent first
     scores: dict[str, float] = {}
@@ -2121,8 +2103,4 @@ def _history_only_size(
     confidence = min(COLD_START_CEILING, 0.18 + 0.07 * len(candidates))
     agreement = scores[best] / sum(scores.values())
     confidence *= 0.6 + 0.4 * agreement
-    origin = f"past {brand} purchase(s) in this category" if brand else (
-        "past purchase(s) of this very garment"
-    )
-    notes = [f"Derived from {len(candidates)} {origin}, no measurements used."]
-    return best, round(confidence, 3), notes, len(candidates), sorted(removed)
+    return best, round(confidence, 3), [], len(candidates), sorted(removed)

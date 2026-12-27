@@ -13,11 +13,13 @@ no dependency. Tests hold the two to the same verdict.
 from __future__ import annotations
 
 import math
+import re
 from typing import Callable
 
+from .codes import is_measurement, is_zone
 from .mapping import KNOWN_BODY_KEYS, MAPPED_ZONES, ZONE_MAPPINGS
 
-SCHEMA_VERSION = "0.2.0"
+SCHEMA_VERSION = "0.3.0"
 
 
 class UnreadableNumber(ValueError):
@@ -33,10 +35,11 @@ class UnreadableNumber(ValueError):
 class UnreadableDisclosureDefaults(ValueError):
     """Raised when what the person wrote about sharing cannot be read.
 
-    never_share: ["chest"] is valid and names nothing, since the measurement is
-    chest_circumference, so the judgement of the chest left from `explained` up and its ease from
-    `scoped`. The report cannot warn of it: the verifier would learn what the person keeps
-    private. Refusing tells whoever holds the profile, and the message is for them alone.
+    never_share: ["chest"] names nothing, since the measurement is chest_circumference. The schema
+    refuses it, and in a file nobody validated it kept nothing back: the judgement of the chest
+    left from `explained` up and its ease from `scoped`. The report cannot warn of it: the verifier
+    would learn what the person keeps private. Refusing tells whoever holds the profile, and the
+    message is for them alone.
     """
 
 
@@ -147,7 +150,7 @@ def _keys(*plain: str, **nested: dict) -> dict:
 # names the document chooses.
 FIT_PROFILE_KEYS = _keys(
     "schema_version", "profile_id", "updated_at",
-    units=_keys("length", "mass"),
+    units=_keys("length"),
     body=_keys(
         measurements={"*": _keys(*_MEASUREMENT)},
         morphology=dict.fromkeys(_TRAITS, _keys("value", "source", "confidence")),
@@ -201,14 +204,33 @@ def _unknown_keys(value: object, known: dict | None, where: str = "") -> list[st
 
 
 def ignored_keys(profile: dict, garment: dict) -> list[str]:
-    """The keys of both documents that no schema of this version has, and that nothing here reads.
+    """The keys of both documents that no schema of this version has, and that nothing here reads,
+    and the names in the garment that a report cannot repeat.
 
     A schema refuses them. Read past in silence, "tollerance" left a measurement with the usual
     tolerance of its kind and nobody told. This is for whoever holds the files: it never goes
     into a report, which would tell the verifier what the profile holds.
     """
     return [f"fit profile: {path}" for path in _unknown_keys(profile, FIT_PROFILE_KEYS)] + [
-        f"cut profile: {path}" for path in _unknown_keys(garment, CUT_PROFILE_KEYS)
+        f"cut profile: {path}"
+        for path in _unknown_keys(garment, CUT_PROFILE_KEYS) + _unusable_names(garment)
+    ]
+
+
+def _unusable_names(garment: dict) -> list[str]:
+    """The zones and the measurements of a garment under names no report can carry.
+
+    A caveat names what an implementation does not use, and these it leaves out: "collar" is not a
+    zone of the vocabulary, and "Chest width" not a measurement of any.
+    """
+    ease = garment.get("intended_ease") or {}
+    named = [f"critical_zones: {z}" for z in garment.get("critical_zones") or [] if not is_zone(z)]
+    named += [f"intended_ease.{zone}" for zone in ease if not is_zone(zone)]
+    return named + [
+        f"sizes[{index}].finished_measurements.{key}"
+        for index, size in enumerate(garment.get("sizes") or [])
+        for key in size.get("finished_measurements") or {}
+        if not is_measurement(key)
     ]
 
 
@@ -217,15 +239,20 @@ def ignored_keys(profile: dict, garment: dict) -> list[str]:
 # What a person can keep back whole.
 LAYERS = ("body", "preferences", "history")
 
+# A name the schema allows without knowing it.
+EXTENSION = re.compile(r"x_[a-z][a-z0-9_]*")
+
 
 def check_disclosure_defaults(profile: dict) -> None:
     """Refuse a profile whose disclosure_defaults may not say what the person meant.
 
-    An entry of never_share is a layer, a body measurement this implementation knows or the
-    profile holds, or an x_ extension. A key the schema does not have is refused in
-    disclosure_defaults, where "never_shared" would keep nothing back, and at the top of the
-    profile, where it may be disclosure_defaults itself under another name. At the top of a
-    profile written for a later patch it may also be something added since, and is let through.
+    An entry of never_share is a layer, a body measurement or an x_ extension, as in the schema. A
+    name of the profile's own is refused here even where the profile holds a measurement under it,
+    because the schema refuses the measurement too: under x_ it can be held and kept back. A key
+    the schema does not have is refused in disclosure_defaults, where "never_shared" would keep
+    nothing back, and at the top of the profile, where it may be disclosure_defaults itself under
+    another name. At the top of a profile written for a later patch it may also be something added
+    since, and is let through.
     """
     problems = []
     if profile.get("schema_version") == SCHEMA_VERSION:
@@ -245,13 +272,11 @@ def check_disclosure_defaults(profile: dict) -> None:
     if not isinstance(entries, list):
         problems.append("disclosure_defaults.never_share is not a list")
         entries = []
-    held = ((profile.get("body") or {}).get("measurements")) or {}
     unknown = [
         entry
         for entry in entries
         if not isinstance(entry, str)
-        or not (entry in LAYERS or entry in KNOWN_BODY_KEYS or entry in held)
-        and not entry.startswith("x_")
+        or not (entry in LAYERS or entry in KNOWN_BODY_KEYS or EXTENSION.fullmatch(entry))
     ]
     if unknown:
         problems.append(
@@ -259,7 +284,7 @@ def check_disclosure_defaults(profile: dict) -> None:
             + ", ".join(repr(entry) for entry in unknown)
             + ", which is not a layer ("
             + ", ".join(LAYERS)
-            + "), nor a measurement the profile holds, nor one of "
+            + "), nor an x_ name, nor one of "
             + ", ".join(sorted(KNOWN_BODY_KEYS))
         )
     if problems:

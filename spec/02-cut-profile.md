@@ -165,6 +165,15 @@ without one, following the sleeve. On a raglan or kimono sleeve, or one set into
 this should be left out. Measured from where it starts, it would be compared with an arm measured
 from the tip of the shoulder, and judged wrong by the difference.
 
+**`back_length`.** Along the centre of the back, from the seam where the collar or the neckband meets
+the body of the garment to the bottom edge of the hem. Without a collar, from the edge of the
+neckline. A collar or a hood is not part of it.
+
+**`front_length`.** Along the front, parallel to the centre line, from the highest point of the
+shoulder, where the shoulder seam meets the neck, to the bottom edge of the hem. The two are separate
+names because they start from different places, and on one garment they differ by several
+centimetres. Both are for garments that hang from the shoulders, not for trousers or skirts.
+
 **`inseam`.** Along the inner seam, from where the crotch seams meet to the bottom of the leg.
 
 **`outseam`.** Along the outer seam, from the top of the waistband to the bottom of the leg.
@@ -180,8 +189,8 @@ distinguishes one trouser cut from another.
 Two that a reader may expect are missing on purpose. There is no `armhole`, because a tape taken
 straight across and a tape followed round the curve give different numbers and this specification
 cannot yet say which is meant. There is no `total_length`, because it is measured from the
-shoulder point by some and from the base of the neck by others, and on trousers it would name
-the same measurement as `outseam`.
+shoulder point by some and from the base of the neck by others: those are `front_length` and
+`back_length`. On trousers it would name the same measurement as `outseam`.
 
 There is also no `bust_width`. A garment has a width at the armholes and that width is
 `chest_width` whatever body goes into it. Bust and chest are a distinction between bodies, not

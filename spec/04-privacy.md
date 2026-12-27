@@ -14,8 +14,9 @@ Four levels, declared in the match report itself:
 | `scoped` | Plus each zone's ease, from which the body measurements this garment needs follow. |
 | `full` | Plus the band of each zone. Should be rare, and a consumer SHOULD justify it. |
 
-At `explained` the "more" is the alternatives, what the answer rests on (`based_on`) and what would
-improve it (`improve_by`). No level carries the profile itself: `full` is all that a report holds.
+At `explained` the "more" is the alternatives, without their scores, what the answer rests on
+(`based_on`) and what would improve it (`improve_by`). No level carries the profile itself: `full`
+is all that a report holds.
 
 When a request names no level, the level asked is taken to be the one the person declared in
 `disclosure_defaults.default_level`, and `result_only` when the profile declares none. The
@@ -31,7 +32,7 @@ taken. Listing the `body` layer withholds every zone and every name. The measure
 counts towards the answer, because the computation happens where the profile lives; what the
 list governs is what leaves it. The reference implementation leaves such a zone out of the
 explanation altogether and, from `explained` up, says in `caveats` that some zones were
-withheld at the person's request.
+withheld at the person's request (`zones_kept_private`).
 
 The size still depends on a measurement the person lists and, counted as it is, a Cut Profile can
 be written so that one size places it within a centimetre (What a size gives away, below). An
@@ -42,25 +43,28 @@ a neck to 0.8: two profiles that differ only within a step get the same report a
 at any level. A person who wants an answer that owes nothing to a measurement has to keep it out of
 the profile the match is computed from.
 
-The schema of this version takes any string in `never_share`, so an entry that names nothing,
-`chest` for `chest_circumference`, is valid and keeps nothing back. An implementation that computes
-a report SHOULD NOT compute one while the list holds an entry it does not recognise. It SHOULD say
-why to whoever holds the profile, and never to the verifier (`AC2`, below), who would learn what
-the person meant to keep. The reference implementation recognises a layer, a body measurement it
-can compare or the profile holds, and an `x_` name, and refuses the profile otherwise.
+An entry of `never_share` is a layer, `body`, `preferences` or `history`, or the name of a body
+measurement as the profile writes it (`01-fit-profile.md`). An entry that names nothing would keep
+nothing back, and the schema rejects it: `chest` is a zone, and the measurement is
+`chest_circumference`. A profile nobody validated can still hold one, so an implementation that
+computes a report SHOULD NOT compute one while the list holds an entry it does not recognise. It
+SHOULD say why to whoever holds the profile, and never to the verifier (`AC2`, below), who would
+learn what the person meant to keep. The reference implementation refuses such a profile. What
+neither can tell is a misspelled `x_` name, which is valid whatever it says.
 
 `based_on` (`03-matching.md`) MUST NOT include a measurement the person lists in its counts, and
 MUST leave out the counts of a layer the person lists, `body`, `preferences` or `history`, rather
 than give them as zero: a zero would say that nothing of the kind was used.
 
-A report MUST NOT include a caveat, a note or a suggestion that speaks about a layer the person
+A report MUST NOT include a caveat, a reason or a suggestion that speaks about a layer the person
 lists, and MUST leave out of its alternatives a size set aside for a reason that layer gives: with
 its score, the size would say that it was set aside. The same holds for a reason that rests only on
-a measurement the person lists: "too tight where it cannot be let out", said of each size of a
-garment whose one critical zone is the chest, is a judgement of the chest. Keeping the reason back
-does not change the answer. From `explained` up the reference implementation says in `caveats` that
-part of the reasoning was kept back at the person's request; at `result_only` it says nothing,
-since that would only tell the verifier that the person keeps something to themselves.
+a measurement the person lists: `too_tight_to_alter`, said of each size of a garment whose one
+critical zone is the chest, is a judgement of the chest. Keeping the reason back does not change the
+answer. From `explained` up the reference implementation says in `caveats` that part of the
+reasoning was kept back at the person's request (`reasons_kept_private`). At `result_only` a report
+MUST NOT say that anything was kept back, since that would only tell the verifier that the person
+keeps something to themselves.
 
 When the person lists `preferences` or `history`, a report MUST NOT include the band of any zone,
 at any level: taken out only where it moved, it would say where it moved.
@@ -155,7 +159,8 @@ level, and nothing else. Everything this document requires of a report holds for
 included.
 
 **DI2.** A report MUST NOT carry an identifier of the profile or of the person, or any value that
-is the same across verifiers and would let them recognise one person.
+is the same across verifiers and would let them recognise one person. For that reason
+`computed_at` is a day, in UTC, and carries no time.
 
 ### Hosted vaults
 
@@ -220,9 +225,12 @@ it may travel at `full`, except as `never_share` says.
 Put together, by level: at `result_only` a report MUST NOT carry `explanation`, `alternatives`,
 `based_on` or `improve_by`, which describe the profile rather than the answer: the same counts and
 suggestions reaching several verifiers would let them recognise one person. At `explained`, as
-above, no explanation line carries `ease_cm` or `intended_ease_cm`; at `scoped`, none carries
-`intended_ease_cm`. The schema of this version checks none of it, so a report that breaks these
-rules still validates, and validation is no proof that a report is safe to send.
+above, no explanation line carries `ease_cm` or `intended_ease_cm`, and no alternative its `score`;
+at `scoped`, no line carries `intended_ease_cm`. The schema checks all of this, field by field, and
+a report holds no sentence, where a number could leave unseen (`03-matching.md`, Caveats and
+reasons). What the schema cannot check is what `never_share` holds back, because the report does not
+carry the list, nor what someone writes into the name of an `x_` code or zone: a report that breaks
+these rules is not valid, and a valid one is still no proof that it is safe to send.
 
 Without numbers is not without information. At `explained`, a judgement read against the garment's
 published measurements and the band it declares places the body measurement inside that band: "as
@@ -240,25 +248,30 @@ chest, and an ease band one centimetre wide places it within a centimetre, from 
 `result_only`. Finer steps place it closer, sizes that vary at two zones place two measurements at
 once, and ordinary garments asked about one after another close in as well.
 
-From `explained` up there is a number among the words. The `score` of an alternative is computed
-from the same distances the level leaves out, and the reference implementation's formula is
-public. For a jumper in five ordinary sizes, compared at the chest alone, the scores of the
-alternatives place the chest within a few millimetres. For the example shirt, compared at five
-zones, they narrow it to several centimetres.
+The `score` of an alternative says more. It is computed from the same distances as the ease, and
+the reference implementation's formula is public: for a jumper in five ordinary sizes, compared at
+the chest alone, the scores place the chest within a few millimetres. They used to travel at
+`explained`, and now leave with the ease, from `scoped` up. What `explained` still says is a
+judgement for the size named and which other sizes come next. For the same jumper that places a
+chest within about 4 cm, and closer when it falls near the edge of a band.
+
+What is in stock would say more too, if it counted: with the size named marked as sold out, a second
+answer would give the next one, and two sizes place a body closer than one. It does not count
+(`03-matching.md`), and the second answer is the same size again.
 
 A preference or a past purchase that moves an ease band moves these results by as much, and the
 verifier is not told. That blurs them for a person who has either, and protects nobody else.
 
-A measurement in `never_share` that counts only to a step bounds both, whatever the garment and
-however many are asked about: the report says which step, about what buying a garment of an
+A measurement in `never_share` that counts only to a step bounds all of this, whatever the garment
+and however many are asked about: the report says which step, about what buying a garment of an
 ordinary size would, and nothing finer. The price is an answer that is a little less sure, and now
 and then another size. Noise would not do in its place, since it averages out when the question
 comes again.
 
-Nothing bounds them for a measurement the person does not list. No rule of serialisation stops the
-first, because a size that said nothing about the body would be no answer. What stands against it
-is the vault's right to decline (`AC2`). Answering at a lower level is no help: `result_only` is
-the lowest, and it carries the size.
+Nothing bounds it for a measurement the person does not list. No rule of serialisation stops a
+crafted garment, because a size that said nothing about the body would be no answer. What stands
+against it is the vault's right to decline (`AC2`). Answering at a lower level is no help:
+`result_only` is the lowest, and it carries the size.
 
 ## Regulatory notes
 

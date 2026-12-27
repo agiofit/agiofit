@@ -23,9 +23,9 @@ asked for and did not.
 **Status (November 2026): not met.** No one other than the author has yet produced a Cut Profile
 from a real garment. v0.2 is published without waiting for it, because it changes the Cut Profile
 format and a first tester should not be handed a format that is about to break. The criterion
-stands as written, and is now to be met with a v0.2 document.
+stands as written, and is now to be met with a v0.3 document.
 
-## v0.2 — custody the person controls (this release)
+## v0.2 — custody the person controls
 
 Say what a vault has to guarantee, whoever builds it and wherever it runs: where the profile is
 kept, who may ask it for a match, where the match is computed, and what leaves. Define the Match
@@ -66,7 +66,28 @@ specification, not what a person is meant to use. Mapping a profile onto W3C Ver
 Credentials remains possible and may be documented as one way of carrying a profile; it is not
 part of this criterion (question 6 in `spec/05-open-questions.md`).
 
-## v0.3 — protocol extensions
+## v0.3 — privacy rules the schemas can check (this release)
+
+Say in the schemas what v0.2 said only in prose, so that whoever implements from the schemas alone
+is held to it: what a Match Report may carry at each level, and which names a person can keep back.
+Take the scores of the alternatives out of `explained`, where they could give a measurement back.
+Say caveats and reasons in codes instead of sentences, so that a schema can read them and an
+application can say them in the person's language. And do together the other changes to the format
+that had been put off, rather than one breaking release after another.
+`spec/07-changes.md` lists what this breaks.
+
+**Done when** a report that says more than its level is not valid, whoever wrote it; an entry of
+`never_share` that names nothing is not valid either; and the reference implementation and the
+schemas reach the same verdict on both, held together by tests.
+
+**Not done if** this is read as proof that a valid report is safe. A schema does not know what the
+person listed in `never_share`, and cannot tell an honest garment from one written to measure a body
+(question 12 in `spec/05-open-questions.md`).
+
+## Protocol extensions
+
+Called v0.3 here until December 2026. An extension follows the protocol it extends and carries a
+date of its own, so it no longer takes a number of the specification.
 
 Let a shop say, inside an agentic commerce protocol, where the Cut Profile of a product is, so that
 the person's side can work out the size. A draft for UCP is in `extensions/ucp/`: one optional

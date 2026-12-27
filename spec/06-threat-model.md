@@ -1,10 +1,10 @@
 # Threat model
 
 A portable profile is also a portable target. This document answers open question 7 far enough to
-design v0.2: who attacks a fit profile, what they can infer, what the data model already blocks,
-and what it honestly does not. It is a threat model of the *data model* — not a security audit of
-any particular vault, wallet or transport, which are out of scope here as everywhere else in this
-specification.
+design a format: who attacks a fit profile, what they can infer, what the data model already
+blocks, and what it honestly does not. It is a threat model of the *data model* — not a security
+audit of any particular vault, wallet or transport, which are out of scope here as everywhere else
+in this specification.
 
 ## The asset
 
@@ -39,9 +39,15 @@ subtraction is closed (`04-privacy.md`), but it is not the only attack:
 - *Triangulation by repeated queries.* With garments whose sizes look ordinary it takes more
   answers. Each one narrows the interval the one before left: two garments in 4 cm steps, offset
   by half a step, place a chest within 2 cm, and four within 1 cm.
-- *Scores.* From `explained` up each alternative carries a `score`, computed from the distances
-  that level leaves out. Where a garment is compared at a single zone, the scores can give the
-  body measurement back, or its step when it is in `never_share`.
+- *Scores.* The `score` of an alternative is computed from the same distances as the ease. Where a
+  garment is compared at a single zone, the scores can give the body measurement back, or its step
+  when it is in `never_share`. They travel only where the ease does, from `scoped` up.
+- *Reports from another implementation.* A rule that lives in prose protects only the people whose
+  software was written by someone who read it. What each level may carry is in the schema of the
+  Match Report, so that a vault, or whoever checks one, can refuse a report that says too much
+  before it leaves, and a report says what it has to say in codes, where a sentence could have held
+  a measurement no schema would see. What a producer writes into a name of its own, under `x_`, is
+  still out of its reach.
 - *Metadata side channels.* `based_on` and `improve_by` describe the profile. A non-zero
   `brand_specific_history_signals` tells the verifier the person has bought this brand before, an
   `improve_by` entry naming `arm_length` reveals which measurements exist and how good they are,
@@ -112,7 +118,7 @@ Each is listed with where v0.2 answers it.
    when the request shape is designed. *Answered in `AC3`:* they travel only at a level the person
    authorised for that request.
 3. Reports MUST NOT be linkable across verifiers through their identifiers. *Answered in `DI2`.*
-   One thread is left: `computed_at` is given to the second, and reports produced together for two
-   verifiers carry the same value.
+   `computed_at` used to be given to the second, the same value in reports produced together for
+   two verifiers. Since v0.3 it is a day, which many people share.
 4. A `full` disclosure request SHOULD carry its justification as data, not as documentation.
    *Answered in `03-matching.md`, `MR2`:* it MUST, and a vault declines one that does not.

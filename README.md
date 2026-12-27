@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/agiofit/agiofit/actions/workflows/ci.yml/badge.svg)](https://github.com/agiofit/agiofit/actions/workflows/ci.yml) [![DOI](https://zenodo.org/badge/1331850704.svg)](https://doi.org/10.5281/zenodo.21922898)
 
-> **Status: v0.2 draft.** Nothing here is stable. Breaking changes are expected until v1.0.
+> **Status: v0.3 draft.** Nothing here is stable. Breaking changes are expected until v1.0.
 
 Specification, schemas and tools: **[agiofit.org](https://agiofit.org/)**. The schema `$id` URLs
 resolve there, and the [interactive guide](https://agiofit.org/guide/) walks through the model

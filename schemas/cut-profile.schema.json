@@ -1,11 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://agiofit.org/schemas/v0.2/cut-profile.schema.json",
+  "$id": "https://agiofit.org/schemas/v0.3/cut-profile.schema.json",
   "title": "Cut Profile",
   "description": "How a specific garment is actually cut, size by size. The counterpart a Fit Profile is matched against.",
   "type": "object",
   "required": ["schema_version", "cut_profile_id", "category", "size_system", "sizes", "measurement_method", "provenance"],
   "$defs": {
+    "date_time": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt]([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\\.[0-9]+)?([Zz]|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+      "description": "A date and a time as RFC 3339 writes them, with Z or an offset. The pattern says it again, because a validator may read format as an annotation and check nothing."
+    },
     "zone": {
       "description": "The shared zone vocabulary. Kept identical to the enum of the same name in the Fit Profile schema, by copy rather than by reference so that a Cut Profile can be validated on its own; a test in the reference implementation fails if the two ever diverge.",
       "enum": [
@@ -30,7 +36,7 @@
   },
   "additionalProperties": false,
   "properties": {
-    "schema_version": { "const": "0.2.0" },
+    "schema_version": { "const": "0.3.0" },
     "cut_profile_id": {
       "type": "string",
       "description": "Identifies this document, and is the only link between a Match Report and the profile that produced it. No form is prescribed beyond being usable as an identifier: a readable key, a UUID and a URL are all fine. Uniqueness cannot be checked by a schema, which knows nothing of other documents, so this constrains the shape and not the collision.",
@@ -76,10 +82,12 @@
             "propertyNames": {
               "anyOf": [
                 { "enum": [
+                  "back_length",
                   "back_rise",
                   "calf_width",
                   "chest_width",
                   "cuff_width",
+                  "front_length",
                   "front_rise",
                   "hem_width",
                   "hip_width",
@@ -109,7 +117,7 @@
           },
           "availability": {
             "enum": ["in_stock", "low_stock", "out_of_stock", "unknown"],
-            "description": "Advisory only. Availability is the commerce protocol's job; it appears here so a match report can avoid proposing a size nobody can buy."
+            "description": "Advisory only. Availability is the commerce protocol's job; it appears here so that a match report can say that the size it names is out of stock."
           }
         }
       }
@@ -210,7 +218,7 @@
           "type": "string",
           "description": "Digital Product Passport identifier where one exists. The DPP is the natural long-term carrier for this document, even though its current scope is materials, durability and circularity rather than fit."
         },
-        "published_at": { "type": "string", "format": "date-time" }
+        "published_at": { "$ref": "#/$defs/date_time" }
       }
     }
   }

@@ -44,8 +44,8 @@ be checked against its schema first. Any JSON Schema 2020-12 validator does it, 
 
 ```bash
 pip install check-jsonschema
-check-jsonschema --schemafile https://agiofit.org/schemas/v0.2/fit-profile.schema.json fit-profile.json
-check-jsonschema --schemafile https://agiofit.org/schemas/v0.2/cut-profile.schema.json shirts.cut-profile.json
+check-jsonschema --schemafile https://agiofit.org/schemas/v0.3/fit-profile.schema.json fit-profile.json
+check-jsonschema --schemafile https://agiofit.org/schemas/v0.3/cut-profile.schema.json shirts.cut-profile.json
 ```
 
 When there is no report, one line on standard error says why. A key nothing here reads, such as a
@@ -67,6 +67,7 @@ python -m agiofit.cli ../examples/profile-cold-start.json ../examples/cut-shirt.
 | `agiofit/mapping.py` | Zone tables, category defaults, preference shifts — and two statements of what this implementation cannot do: which zones it is able to evaluate at all, and which categories it has no critical zones for. The defaults a garment can override; the two statements it cannot. |
 | `agiofit/match.py` | Scoring, confidence, explanation, cold-start fallback, disclosure-level serialisation, and the answer to a Match Request. |
 | `agiofit/checks.py` | What stops an answer before it is computed: a number no schema allows, or a `never_share` that cannot be read. And the keys that are read past. |
+| `agiofit/codes.py` | Every code a report can say, and what each carries. What they mean is in `spec/03-matching.md`. |
 | `agiofit/cli.py` | Two arguments and a JSON document, or a Match Request and an authorisation. |
 
 ## What the tests are actually protecting
@@ -90,8 +91,8 @@ is refused rather than serialised, and when no level is requested the person's `
 applies, falling back to `result_only`. A measurement the person lists in `never_share` never
 leaves, as a number, as a judgement or by name, at any level, though it still counts towards the
 answer, to a step about a size wide: the nearest 4 cm for a chest. A garment made up for the
-purpose can read a measurement off the size alone, and the scores of the alternatives can give it
-back. Of a listed one they give the step, and nothing finer (`spec/04-privacy.md`, What a size
+purpose can read a measurement off the size alone, and from `scoped` up the ease and the scores give
+it back. Of a listed one they give the step, and nothing finer (`spec/04-privacy.md`, What a size
 gives away). An entry there that names nothing, `chest` for `chest_circumference`, stops the
 answer, and so does a misspelled key where `never_share` should be: read past, either would keep
 nothing back, and the report could not say so without telling the verifier.
@@ -177,7 +178,7 @@ centimetres without inventing them.
 
 `based_on` counts what the answer used, not what the profile holds. A layer the person lists in
 `never_share` leaves its counts out, and a measurement listed there is not counted.
-Nor is a layer the person lists there told through the reasoning: no caveat, note or suggestion
+Nor is a layer the person lists there told through the reasoning: no caveat, reason or suggestion
 about it leaves, and a size set aside for its sake leaves the alternatives. The same holds for a
 reason that rests only on a measurement listed there.
 
@@ -187,8 +188,14 @@ report.
 The band a zone was judged against leaves only at `full`, and never when the person lists
 preferences or history in `never_share`: it carries both.
 
-Each level carries only what `spec/04` allows it. The schema of this version does not check it, so
-a test does, on reports of every kind.
+Each level carries only what `spec/04` allows it. The schema refuses a report that carries more, and
+a test tries every field at every level against it.
+
+A report holds no sentence. What it says is a code from one list, kept the same by a test in the
+schema, in `spec/03-matching.md` and here, and every code is said by some answer in the tests. The
+words, in whatever language, belong to the application that shows the report.
+
+Whether a size is in stock changes nothing but one caveat: the size named is the one that fits best.
 
 At `result_only` a report says what kind of answer it is and nothing about the profile: what the
 answer rests on and what would improve it leave from `explained` up. A critical zone the garment

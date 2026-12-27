@@ -44,8 +44,9 @@ Listed rather than hidden. Contributions on any of these are more useful than sc
 
 8. **Assessment words for length zones.** `snug` and `roomy` are girth words. For a sleeve or an
    inseam the honest words are *short* and *long*, and collapsing both onto one scale loses the
-   direction of an error a tailor could actually fix. A per-dimension vocabulary is a candidate
-   for a later version, to be weighed against keeping the normative enum as small as possible.
+   direction of an error a tailor could actually fix. Answered in v0.3: a length has words of its
+   own, in a report and in the history (`03-matching.md`, `01-fit-profile.md`). The question stays
+   listed for its number.
 
 9. **An identifier for history entries.** Entries carry none, so the same event written twice
    cannot be told from two that look alike, and a wrong entry can be corrected only where it is,
@@ -60,13 +61,10 @@ Listed rather than hidden. Contributions on any of these are more useful than sc
     compared against two body measurements at once, is left to a later version, to be checked with
     people who cut such garments.
 
-11. **The names of body measurements are still an open list.** A Cut Profile takes its
-    measurement names from a closed list; a Fit Profile accepts any lowercase name, and
-    `01-fit-profile.md` only says which ones a garment can be compared against today. Closing the
-    list depends on question 10, and it will make some profiles that are valid now invalid. v0.2
-    leaves it open on purpose, and a later version will close it and say so in `07-changes.md`.
-    Until then the schema cannot tell a misspelled name from one it does not know, among the
-    measurements or in `never_share` (`04-privacy.md`).
+11. **The names of body measurements were an open list.** Answered in v0.3: a Fit Profile takes
+    them from a closed list, as a Cut Profile does, and so does `never_share`. Closing it was
+    thought to depend on question 10. It does not, because a name added later, a bust or an
+    underbust, leaves every valid document valid. The question stays listed for its number.
 
 12. **Which garments should a vault refuse to answer about?** A Cut Profile can be written to
     measure the person instead of describing a garment (`04-privacy.md`, What a size gives away).

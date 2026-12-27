@@ -1,4 +1,4 @@
-# Agio Fit v0.2 — Overview
+# Agio Fit v0.3 — Overview
 
 **Status:** draft. Not stable. Nothing here should be implemented in production yet.
 
@@ -12,7 +12,7 @@ Four documents and the relationship between them:
 - a **Match Request**, what a verifier sends to ask for a Match Report: which garment, at what
   level, and who is asking.
 
-## Out of scope for v0.2
+## Out of scope for v0.3
 
 Authentication, storage, vault protocols, payment, catalogue, checkout, and body scanning. Where
 those are needed, this specification points at existing standards rather than inventing new ones.
@@ -31,8 +31,9 @@ Three requirements apply to every conformant implementation:
 1. Every value in a Fit Profile MUST carry its `source`. A consumer that treats a
    self-reported waist and a scanned one as equivalent is not conformant.
 2. Every Cut Profile MUST declare `measurement_method` and `provenance.published_by`.
-3. Every Match Report MUST be correctable and MUST expose a confidence. A consumer that
-   presents a size as final, without a route for the person to disagree, is not conformant.
+3. Every Match Report MUST be correctable, MUST say so in `correctable`, and MUST expose a
+   confidence. A consumer that presents a size as final, without a route for the person to
+   disagree, is not conformant.
 
 A validator SHOULD check `format` as an assertion. JSON Schema 2020-12 reads it as an
 annotation unless told otherwise, and a `profile_id` written as an email address then passes a
@@ -60,9 +61,9 @@ is listed here instead, and corrected in the next version of the schemas.
 ### Errata to the schema descriptions
 
 These were found in the v0.1 schemas, which keep them: a published schema is not edited. The
-v0.2 schemas carry corrected descriptions, and two that were missing, for `units` in the Fit
-Profile and for the `score` of an alternative in the Match Report. Only descriptions changed, so
-no document became valid or invalid because of them.
+schemas from v0.2 on carry corrected descriptions, and two that were missing, for `units` in the
+Fit Profile and for the `score` of an alternative in the Match Report. Only descriptions changed,
+so no document became valid or invalid because of them.
 
 1. **Cut Profile, `provenance.published_by`.** The description says consumers are expected to
    weight the values differently. No weight is assigned to them: the field names who makes the
@@ -91,7 +92,7 @@ no document became valid or invalid because of them.
    a measurement came from. It counts what the answer used, and it is not sent at `result_only`
    (`03-matching.md`, What an answer rests on; `04-privacy.md`).
 
-One was found later, and the v0.2 schemas keep it:
+One was found later. The v0.2 schemas keep it, and v0.3 corrects it:
 
 8. **Fit Profile, `disclosure_defaults.never_share`.** The description says that what is listed is
    excluded from all sharing. A listed measurement does not reach a report as a number, a judgement
@@ -105,5 +106,5 @@ One was found later, and the v0.2 schemas keep it:
 3. `03-matching.md` — how a match report is asked for, produced and explained
 4. `04-privacy.md` — disclosure levels, custody, and what must never leave
 5. `05-open-questions.md` — what is unresolved, honestly listed
-6. `06-threat-model.md` — who attacks a portable profile, and what that means for v0.2
+6. `06-threat-model.md` — who attacks a portable profile, and what the model answers
 7. `07-changes.md` — what to do with a document written for an earlier version
