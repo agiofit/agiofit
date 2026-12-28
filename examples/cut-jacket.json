@@ -1,0 +1,73 @@
+{
+  "schema_version": "0.3.0",
+  "cut_profile_id": "sartoria-esempio:HOPSACK-2B:2026",
+  "brand": "Sartoria Esempio",
+  "style_id": "HOPSACK-2B",
+  "style_name": "Two-Button Hopsack Blazer",
+  "category": "tailoring",
+  "cut": "regular",
+  "size_system": "IT",
+  "measurement_method": "flat_laid",
+  "production_tolerance": { "value": 1.0, "unit": "cm" },
+  "fabric": {
+    "stretch_class": "none",
+    "composition": "100% wool"
+  },
+  "intended_ease": {
+    "chest": { "min": 6, "max": 12, "unit": "cm" },
+    "waist": { "min": 8, "max": 16, "unit": "cm" },
+    "shoulders": { "min": 0, "max": 1.5, "unit": "cm" },
+    "sleeve_length": { "min": -1.5, "max": 1, "unit": "cm" }
+  },
+  "sizes": [
+    {
+      "size_label": "48",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "chest_width": { "value": 52.5, "unit": "cm" },
+        "waist_width": { "value": 48, "unit": "cm" },
+        "shoulder_width": { "value": 45.5, "unit": "cm" },
+        "sleeve_length": { "value": 62, "unit": "cm" },
+        "back_length": { "value": 73, "unit": "cm" }
+      }
+    },
+    {
+      "size_label": "50",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "chest_width": { "value": 54.5, "unit": "cm" },
+        "waist_width": { "value": 50, "unit": "cm" },
+        "shoulder_width": { "value": 46.5, "unit": "cm" },
+        "sleeve_length": { "value": 63, "unit": "cm" },
+        "back_length": { "value": 74, "unit": "cm" }
+      }
+    },
+    {
+      "size_label": "52",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "chest_width": { "value": 56.5, "unit": "cm" },
+        "waist_width": { "value": 52, "unit": "cm" },
+        "shoulder_width": { "value": 47.5, "unit": "cm" },
+        "sleeve_length": { "value": 64, "unit": "cm" },
+        "back_length": { "value": 75, "unit": "cm" }
+      }
+    },
+    {
+      "size_label": "54",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "chest_width": { "value": 58.5, "unit": "cm" },
+        "waist_width": { "value": 54, "unit": "cm" },
+        "shoulder_width": { "value": 48.5, "unit": "cm" },
+        "sleeve_length": { "value": 65, "unit": "cm" },
+        "back_length": { "value": 76, "unit": "cm" }
+      }
+    }
+  ],
+  "provenance": {
+    "published_by": "brand",
+    "verification_method": "measured on production sample, 3 units per size",
+    "published_at": "2026-02-01T00:00:00Z"
+  }
+}

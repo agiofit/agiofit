@@ -127,7 +127,8 @@ centre line.
 armhole.
 
 **`waist_width`.** On a shirt or a top, across at the narrowest point; where the garment does
-not narrow, halfway between armhole and hem. On trousers and skirts, across the top of the
+not narrow, halfway between armhole and hem. On a suit jacket, across level with the button worn
+closed: the upper of two, the middle of three. On trousers and skirts, across the top of the
 waistband, fastened, with its front and back edges lined up.
 
 **`hip_width`.** On trousers and skirts, across at 20 cm below the top of the waistband. On low-rise

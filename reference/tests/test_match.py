@@ -96,8 +96,9 @@ def test_examples_validate_against_schemas():
     for name in ("profile-mature.json", "profile-cold-start.json"):
         profile = json.loads((EXAMPLES / name).read_text())
         jsonschema.validate(profile, profile_schema, format_checker=formats)
-    garment = json.loads((EXAMPLES / "cut-shirt.json").read_text())
-    jsonschema.validate(garment, cut_schema, format_checker=formats)
+    for name in ("cut-shirt.json", "cut-jacket.json"):
+        garment = json.loads((EXAMPLES / name).read_text())
+        jsonschema.validate(garment, cut_schema, format_checker=formats)
 
     profile = load_fit_profile(EXAMPLES / "profile-mature.json")
     garment = load_cut_profile(EXAMPLES / "cut-shirt.json")
@@ -3751,6 +3752,27 @@ def _close_at(category, zone, ease, **fields):
     }
     garment.update(fields)
     return garment
+
+
+def test_the_example_jacket_is_compared_where_a_jacket_is_measured(mature):
+    """Chest and shoulders decide it, and waist and sleeve are expected with them: a jacket that
+    leaves one of the two out says so. The length of its back is for the reader, not for the size."""
+    jacket = load_cut_profile(EXAMPLES / "cut-jacket.json")
+    report = recommend(mature, jacket, disclosure_level="explained")
+    assert report.recommended_size == "50"
+    assert report.confidence > 0.40
+    lines = {line.zone: line for line in report.explanation}
+    assert set(lines) == {"chest", "waist", "shoulders", "sleeve_length"}
+    assert {zone for zone, line in lines.items() if line.critical} == {"chest", "shoulders"}
+    assert {line.assessment for line in lines.values()} == {"as_cut"}
+    named = {"code": "garment_measurements_not_used", "measurements": ["back_length"]}
+    assert named in report.to_json()["caveats"]
+
+    del jacket["intended_ease"]
+    for size in jacket["sizes"]:
+        del size["finished_measurements"]["waist_width"]
+    caveats = recommend(mature, jacket).to_json()["caveats"]
+    assert {"code": "zones_not_published", "zones": ["waist"]} in caveats
 
 
 def test_a_generic_ease_band_makes_no_answer_sure(mature):

@@ -33,8 +33,8 @@ and upload nothing:
 python -m agiofit.cli fit-profile.json shirts.cut-profile.json explained
 ```
 
-The second file is named after the kind of garment: `shirts`, `tops`, `knitwear`, `trousers` or
-`jeans`.
+The second file is named after the kind of garment: `shirts`, `tops`, `knitwear`, `tailoring` (a suit
+jacket or a blazer), `trousers` or `jeans`.
 
 ## Files not made with the builders
 

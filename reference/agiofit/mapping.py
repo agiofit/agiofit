@@ -160,6 +160,7 @@ EXPECTED_ZONES: dict[str, tuple[str, ...]] = {
     "shirts": ("chest", "waist", "shoulders", "neck", "sleeve_length"),
     "tops": ("chest", "waist", "hip", "shoulders"),
     "knitwear": ("chest", "waist", "shoulders", "sleeve_length"),
+    "tailoring": ("chest", "waist", "shoulders", "sleeve_length"),
     "trousers": ("waist", "hip", "thigh", "inseam"),
     "jeans": ("waist", "hip", "thigh", "inseam"),
 }
