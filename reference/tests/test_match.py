@@ -3288,9 +3288,15 @@ def test_a_garment_that_measures_less_is_not_surer_for_it(mature, shirt):
 
     # A sweater cut raglan leaves its shoulders and its sleeve out, as spec/02 asks: the answer
     # says nothing of either, and is less sure than one about a sweater measured at four places.
+    # The three give their ease: without it they are all held at the same ceiling.
+    girth, line = {"min": 8, "max": 24, "unit": "cm"}, {"min": 0, "max": 3, "unit": "cm"}
+    ease = {"chest": girth, "waist": girth, "shoulders": line, "sleeve_length": line}
     knit = SHIRT_KEYS[1:]
     four, raglan, chest_only = (
-        recommend(mature, _as_its_owner_measures_it(shirt, *keys, category="knitwear")).confidence
+        recommend(
+            mature,
+            dict(_as_its_owner_measures_it(shirt, *keys, category="knitwear"), intended_ease=ease),
+        ).confidence
         for keys in (knit, ("chest_width", "waist_width"), ("chest_width",))
     )
     assert four > raglan > chest_only
@@ -3518,6 +3524,8 @@ def test_a_size_set_aside_for_a_private_reason_is_not_listed_as_an_alternative(m
     sweater = _as_its_owner_measures_it(
         shirt, *SHIRT_KEYS[1:], sizes=("39", "40", "41", "42"), category="knitwear"
     )
+    # A sweater that gives no ease rules no size out: there would be nothing to hide.
+    sweater["intended_ease"] = {"chest": {"min": 8, "max": 24, "unit": "cm"}}
     for chest, named in ((108, True), (125, False)):
         profile = copy.deepcopy(mature)
         profile["body"]["measurements"]["chest_circumference"]["value"] = chest
@@ -3773,6 +3781,33 @@ def test_the_example_jacket_is_compared_where_a_jacket_is_measured(mature):
         del size["finished_measurements"]["waist_width"]
     caveats = recommend(mature, jacket).to_json()["caveats"]
     assert {"code": "zones_not_published", "zones": ["waist"]} in caveats
+
+
+def test_a_close_jacket_or_sweater_is_not_refused_to_the_person_it_is_cut_for(mature):
+    """The default bands started at 10 cm of ease at the chest for a jacket and at 8 for a sweater.
+    Half of the jackets whose makers publish it have from 4 to 10, and many sweaters under 5: named
+    a size or two too large, and refused when only one size was there to judge, as any second-hand
+    garment is."""
+    jacket = load_cut_profile(EXAMPLES / "cut-jacket.json")
+    del jacket["intended_ease"]
+    assert recommend(mature, jacket).recommended_size == "50"
+
+    for ease in (2, 4, 8, 14):
+        report = recommend(mature, _close_at("tailoring", "chest", ease))
+        assert report.recommended_size == "one", ease
+
+    # Sweaters are cut with anything from 1 to 22 cm, so theirs is a guess: it refuses none, and
+    # none is sure.
+    for ease in (1, 4, 10, 22):
+        report = recommend(mature, _close_at("knitwear", "chest", ease))
+        assert report.recommended_size == "one" and report.confidence <= 0.40, ease
+    assert "outside_generic_ease" in _codes(
+        recommend(mature, _close_at("knitwear", "chest", 1), disclosure_level="explained").caveats
+    )
+
+    # Neither is lent to a garment smaller than the body.
+    for category in ("tailoring", "knitwear"):
+        assert recommend(mature, _close_at(category, "chest", -4)).recommended_size is None
 
 
 def test_the_example_skirt_is_decided_at_the_waist_and_at_the_hips():

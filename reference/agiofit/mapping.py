@@ -110,8 +110,10 @@ DEFAULT_EASE: dict[tuple[str, str], tuple[float, float]] = {
     ("shirts", "shoulders"): (0.0, 2.0),
     ("shirts", "neck"): (1.0, 2.5),
     ("shirts", "sleeve_length"): (-1.0, 2.5),
-    ("knitwear", "chest"): (8.0, 24.0),
-    ("tailoring", "chest"): (10.0, 16.0),
+    # From 19 jackets and blazers whose makers publish the garment and the chest it is cut for:
+    # half of them had from 4 to 10 cm of ease. From 10, as it used to start, most were named a
+    # size or two too large, and ten, sold on their own, refused to the person they are cut for.
+    ("tailoring", "chest"): (4.0, 16.0),
     ("tailoring", "shoulders"): (0.0, 1.5),
     ("trousers", "waist"): (1.0, 4.0),
     ("trousers", "hip"): (4.0, 12.0),
@@ -126,11 +128,13 @@ GENERIC_EASE: dict[bool, tuple[float, float]] = {
     True: (0.0, 3.0),    # linear
 }
 
-# A guess of its own for a zone the generic band is far from. Still a guess, so has_default_ease
-# says no to it: it rules no size out, and holds the confidence as the generic band does. Nine
-# coats, parkas and down jackets whose makers publish the garment and the chest it is cut for had
-# from 10 to 34 cm of ease, too far apart for any band to be more than that.
+# A guess of its own for a zone that no band can be more than a guess for. has_default_ease says no
+# to it: it rules no size out, and holds the confidence as the generic band does. Nine coats,
+# parkas and down jackets whose makers publish the garment and the chest it is cut for had from 10
+# to 34 cm of ease. Twenty sweaters and cardigans had from 1 to 22: no other band named their sizes
+# reliably better than this one, and as a band of the category it refused the close-fitting ones.
 GUESSED_EASE: dict[tuple[str, str], tuple[float, float]] = {
+    ("knitwear", "chest"): (8.0, 24.0),
     ("outerwear", "chest"): (12.0, 24.0),
 }
 
