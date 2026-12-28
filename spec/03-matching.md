@@ -255,6 +255,13 @@ A jacket has a band of its category, 4 to 16 cm at the chest. Nineteen jackets a
 right size one time in seven; from 4 it does so in more than half the cases, and nine times in ten
 within one size.
 
+The waist of trousers and skirts has one too, 2 to 6 cm. Ten pairs of trousers had from 3 to 8 cm
+over the waist they are cut for, and six skirts from 2.5 to 6. At 1 to 4, as the band used to be,
+the trousers were named right one time in four, and mostly too small when they were not; now one
+time in two. The skirts go from two times in three to three in four. The band stays under what most
+makers publish on purpose: their waist is often the natural one, and trousers are compared with the
+waist where the person wears them, which can be wider.
+
 A sleeve or a leg that is short by design is not compared at all. Against a whole arm or a whole
 leg it could only come out too short, by the length its designer left off: shorts with an inseam of
 22 cm were too short by 59, and named only as the closest there was, for a person they fitted.

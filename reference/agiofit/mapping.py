@@ -115,11 +115,15 @@ DEFAULT_EASE: dict[tuple[str, str], tuple[float, float]] = {
     # size or two too large, and ten, sold on their own, refused to the person they are cut for.
     ("tailoring", "chest"): (4.0, 16.0),
     ("tailoring", "shoulders"): (0.0, 1.5),
-    ("trousers", "waist"): (1.0, 4.0),
+    # Ten pairs of trousers whose makers publish the waistband and the waist it is cut for had from
+    # 3 to 8 cm of ease. At 1 to 4, as it used to be, most were named a size too small. The low end
+    # stays under theirs: a published waist is often the natural one, and the waist where trousers
+    # are worn can be wider.
+    ("trousers", "waist"): (2.0, 6.0),
     ("trousers", "hip"): (4.0, 12.0),
     ("jeans", "waist"): (0.0, 3.0),
     # Those of trousers. On the waist alone, a skirt that does not pass the hips was the size named.
-    ("skirts", "waist"): (1.0, 4.0),
+    ("skirts", "waist"): (2.0, 6.0),
     ("skirts", "hip"): (4.0, 12.0),
 }
 

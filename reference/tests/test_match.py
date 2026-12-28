@@ -3810,6 +3810,38 @@ def test_a_close_jacket_or_sweater_is_not_refused_to_the_person_it_is_cut_for(ma
         assert recommend(mature, _close_at(category, "chest", -4)).recommended_size is None
 
 
+def test_a_waistband_is_judged_on_the_ease_real_ones_are_cut_with():
+    """Most trousers and skirts whose makers publish the waistband have 5 cm or more over the waist
+    they are cut for, and their sizes are 5 cm apart. With a band of 1 to 4 the size below, with
+    nothing to spare at the waist, was as close as the right one, and being smaller it was named."""
+    for category, key in (("trousers", "trouser_waist"), ("skirts", "waist")):
+        person = _measured(**{key + "_circumference": 84, "hip_circumference": 100})
+        garment = dict(
+            _trousers(),
+            category=category,
+            measurement_method="flat_laid",
+            fabric={"stretch_class": "none"},
+            sizes=[
+                {
+                    "size_label": label,
+                    "finished_measurements": {
+                        "waist_width": {"value": waist / 2, "unit": "cm"},
+                        "hip_width": {"value": hip / 2, "unit": "cm"},
+                    },
+                }
+                for label, waist, hip in (("S", 84, 105), ("M", 89, 110), ("L", 94, 115))
+            ],
+        )
+        report = recommend(person, garment, "explained", now=TODAY)
+        assert report.recommended_size == "M", category
+        assert {x.assessment for x in report.explanation if x.critical} == {"as_cut"}, category
+
+        # Cut closer, with 2 cm to spare, it is still as cut, and not a size too small.
+        for size in garment["sizes"]:
+            size["finished_measurements"]["waist_width"]["value"] -= 1.5
+        assert recommend(person, garment, now=TODAY).recommended_size == "M", category
+
+
 def test_the_example_skirt_is_decided_at_the_waist_and_at_the_hips():
     """A skirt is held up by the natural waist and has to pass the hips. Judged on the waist alone,
     a person with fuller hips was named a skirt four centimetres narrower than they are, with
