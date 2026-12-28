@@ -221,8 +221,8 @@ it costs a garment of one, and publishing fewer measurements does not make it ch
 
 Where the category has no default of its own for a zone either, the reference implementation falls
 back on a generic band, chosen for no garment in particular. It helps to tell two sizes apart, and
-it is a guess about how the garment is meant to fit, so it rules nothing out by itself: a skirt with
-2 cm of ease at the waist is an ordinary skirt, and the generic band of a girth starts at 6. A size
+it is a guess about how the garment is meant to fit, so it rules nothing out by itself: jeans with
+2 cm of ease at the hips are ordinary jeans, and the generic band of a girth starts at 6. A size
 outside such a band is named with no more confidence than a cold start may claim, `caveats` says
 why, and the zone is called snug or roomy, or short or long, and not too much of either. The
 exception needs no band: a garment smaller than the body, beyond the tolerances and what the fabric

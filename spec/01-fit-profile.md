@@ -70,7 +70,7 @@ between bust and underbust matters for garments this version does not cover, and
 (`05-open-questions.md`, question 10).
 
 **`waist_circumference`.** Around the natural waist: the narrowest part of the torso, usually a
-little above the navel. This is the waist of a shirt, not of a pair of trousers.
+little above the navel. This is the waist of a shirt or a skirt, not of a pair of trousers.
 
 **`trouser_waist_circumference`.** Around the body where the waistband of your trousers usually
 sits. For most people this is lower than the natural waist. A garment cut to sit higher or lower

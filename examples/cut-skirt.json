@@ -1,0 +1,63 @@
+{
+  "schema_version": "0.3.0",
+  "cut_profile_id": "sartoria-esempio:PENCIL-TWILL:2026",
+  "brand": "Sartoria Esempio",
+  "style_id": "PENCIL-TWILL",
+  "style_name": "Straight Twill Skirt",
+  "category": "skirts",
+  "cut": "regular",
+  "size_system": "IT",
+  "measurement_method": "flat_laid",
+  "production_tolerance": { "value": 1.0, "unit": "cm" },
+  "fabric": {
+    "stretch_class": "none",
+    "composition": "100% cotton"
+  },
+  "intended_ease": {
+    "waist": { "min": 1, "max": 3, "unit": "cm" },
+    "hip": { "min": 3, "max": 6, "unit": "cm" }
+  },
+  "sizes": [
+    {
+      "size_label": "40",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "waist_width": { "value": 36, "unit": "cm" },
+        "hip_width": { "value": 50, "unit": "cm" },
+        "hem_width": { "value": 47, "unit": "cm" }
+      }
+    },
+    {
+      "size_label": "42",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "waist_width": { "value": 38, "unit": "cm" },
+        "hip_width": { "value": 52, "unit": "cm" },
+        "hem_width": { "value": 49, "unit": "cm" }
+      }
+    },
+    {
+      "size_label": "44",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "waist_width": { "value": 40, "unit": "cm" },
+        "hip_width": { "value": 54, "unit": "cm" },
+        "hem_width": { "value": 51, "unit": "cm" }
+      }
+    },
+    {
+      "size_label": "46",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "waist_width": { "value": 42, "unit": "cm" },
+        "hip_width": { "value": 56, "unit": "cm" },
+        "hem_width": { "value": 53, "unit": "cm" }
+      }
+    }
+  ],
+  "provenance": {
+    "published_by": "brand",
+    "verification_method": "measured on production sample, 3 units per size",
+    "published_at": "2026-02-01T00:00:00Z"
+  }
+}

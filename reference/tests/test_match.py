@@ -96,7 +96,7 @@ def test_examples_validate_against_schemas():
     for name in ("profile-mature.json", "profile-cold-start.json"):
         profile = json.loads((EXAMPLES / name).read_text())
         jsonschema.validate(profile, profile_schema, format_checker=formats)
-    for name in ("cut-shirt.json", "cut-jacket.json"):
+    for name in ("cut-shirt.json", "cut-jacket.json", "cut-skirt.json"):
         garment = json.loads((EXAMPLES / name).read_text())
         jsonschema.validate(garment, cut_schema, format_checker=formats)
 
@@ -3775,6 +3775,59 @@ def test_the_example_jacket_is_compared_where_a_jacket_is_measured(mature):
     assert {"code": "zones_not_published", "zones": ["waist"]} in caveats
 
 
+def test_the_example_skirt_is_decided_at_the_waist_and_at_the_hips():
+    """A skirt is held up by the natural waist and has to pass the hips. Judged on the waist alone,
+    a person with fuller hips was named a skirt four centimetres narrower than they are, with
+    nothing said about it."""
+    skirt = load_cut_profile(EXAMPLES / "cut-skirt.json")
+    even = _measured(waist_circumference=74, hip_circumference=100)
+    # Where they wear their trousers is not where a skirt sits.
+    even["body"]["measurements"]["trouser_waist_circumference"] = dict(
+        even["body"]["measurements"]["waist_circumference"], value=82
+    )
+    report = recommend(even, skirt, "explained", now=TODAY)
+    assert report.recommended_size == "42" and report.confidence > 0.40
+    assert {(x.zone, x.critical, x.assessment) for x in report.explanation} == {
+        ("waist", True, "as_cut"), ("hip", True, "as_cut")
+    }
+    named = {"code": "garment_measurements_not_used", "measurements": ["hem_width"]}
+    assert named in report.to_json()["caveats"]
+
+    # The ease of the category names the same size when the garment gives none.
+    del skirt["intended_ease"]
+    report = recommend(even, skirt, "explained", now=TODAY)
+    assert report.recommended_size == "42" and report.confidence > 0.40
+
+    fuller = _measured(waist_circumference=74, hip_circumference=108)
+    report = recommend(fuller, skirt, "explained", now=TODAY)
+    assert report.recommended_size == "46"
+    assert "closest_size_only" in _codes(report.caveats) and report.confidence <= 0.40
+
+    # Left out, as on a full skirt, the hips are missed and the waist still decides.
+    for size in skirt["sizes"]:
+        del size["finished_measurements"]["hip_width"]
+    report = recommend(even, skirt, "explained", now=TODAY)
+    assert report.recommended_size == "42"
+    assert "critical_zones_not_published" in _codes(report.caveats)
+
+
+def test_a_skirt_made_to_sit_low_is_judged_right_when_it_says_so():
+    """Nothing in a Cut Profile says where a waistband sits, and a skirt is compared with the
+    natural waist. One that sits lower is wider there by design, and the ease it gives says it."""
+    skirt = load_cut_profile(EXAMPLES / "cut-skirt.json")
+    for size in skirt["sizes"]:
+        size["finished_measurements"]["waist_width"]["value"] += 4
+    even = _measured(waist_circumference=74, hip_circumference=100)
+    skirt["intended_ease"]["waist"] = {"min": 8, "max": 12, "unit": "cm"}
+    told = recommend(even, skirt, "explained", now=TODAY)
+    assert told.recommended_size == "42" and told.confidence > 0.40
+
+    del skirt["intended_ease"]
+    unsaid = recommend(even, skirt, "explained", now=TODAY)
+    assert unsaid.confidence <= 0.40
+    assert "closest_size_only" in _codes(unsaid.caveats)
+
+
 def test_a_generic_ease_band_makes_no_answer_sure(mature):
     """A coat cut with 19 cm of ease at the chest, an ordinary one, came out two sizes too small
     at 0.55, because the small one fell inside a band chosen for no garment in particular. The
@@ -3866,11 +3919,10 @@ def test_what_is_short_by_design_is_not_compared_with_a_whole_limb(mature, shirt
 
 def test_a_generic_ease_band_rules_no_size_out(mature):
     """Where neither the garment nor the category has an ease of its own, a girth is judged on a
-    generic 6 to 20 cm. A skirt with 2 cm at the waist, a T-shirt with 2 at the chest and a pair
-    of jeans with 2 at the hips, all ordinary, got no size at all, "too tight where it cannot be
-    let out". What rests on that band alone is now a doubt: the size is named, no surer than a
-    cold start, and the answer says why. A garment smaller than the body needs no band to be
-    judged."""
+    generic 6 to 20 cm. A T-shirt with 2 cm at the chest and a pair of jeans with 2 at the hips,
+    both ordinary, got no size at all, "too tight where it cannot be let out". What rests on that
+    band alone is now a doubt: the size is named, no surer than a cold start, and the answer says
+    why. A garment smaller than the body needs no band to be judged."""
     import copy
 
     profile = copy.deepcopy(mature)
@@ -3882,7 +3934,7 @@ def test_a_generic_ease_band_rules_no_size_out(mature):
             "confidence": 0.9, "observed_at": "2026-09-01T00:00:00Z",
         }
 
-    for category, zone in (("skirts", "waist"), ("tops", "chest"), ("jeans", "hip")):
+    for category, zone in (("tops", "chest"), ("jeans", "hip")):
         report = recommend(profile, _close_at(category, zone, 2), disclosure_level="explained")
         assert report.recommended_size == "one", category
         assert report.confidence <= 0.40, category
@@ -4087,7 +4139,7 @@ def test_every_code_is_said_by_some_answer_the_schema_accepts(mature, cold, shir
         g["intended_ease"].update(waist={"min": 9, "max": 3, "unit": "cm"}),
         g["sizes"][0]["finished_measurements"].update(x_yoke={"value": 40, "unit": "cm"}),
     ))
-    skirt = _close_at("skirts", "waist", 2)
+    tee = _close_at("tops", "chest", 2)
     swimwear = with_garment(lambda g: (g.pop("critical_zones"), g.update(category="swimwear")))
 
     answers = [
@@ -4105,7 +4157,7 @@ def test_every_code_is_said_by_some_answer_the_schema_accepts(mature, cold, shir
         (in_us_sizes, shirt, "history_other_size_system"),
         (cold, shirt, "history_only from_history"),
         (with_body(chest_circumference=120), shirt, "closest_size_only"),
-        (mature, skirt, "outside_generic_ease"),
+        (mature, tee, "outside_generic_ease"),
         (_measured(**SLIGHT), shirt, "critical_zone_off"),
         (mature, every_size(lambda s: s.update(availability="out_of_stock")), "size_out_of_stock"),
         (mature, every_size(lambda s: s.update(finished_measurements={})),

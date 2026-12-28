@@ -1146,8 +1146,8 @@ def _cannot_be_let_out(
     """Whether a size is too tight at a critical zone, where a seam cannot be let out.
 
     A miss that rests only on a generic band, or on a fabric nobody described, does not count: a
-    skirt with two centimetres of ease at the waist, which is how skirts are cut, used to get no
-    size at all, because the generic band of a girth starts at six.
+    pair of jeans with two centimetres of ease at the hips, which is how jeans are cut, used to get
+    no size at all, because the generic band of a girth starts at six.
     """
     return any(
         line.critical and FLAW_DIRECTION[line.assessment] == "tight" and line.zone not in guessed

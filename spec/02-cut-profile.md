@@ -129,11 +129,15 @@ armhole.
 **`waist_width`.** On a shirt or a top, across at the narrowest point; where the garment does
 not narrow, halfway between armhole and hem. On a suit jacket, across level with the button worn
 closed: the upper of two, the middle of three. On trousers and skirts, across the top of the
-waistband, fastened, with its front and back edges lined up.
+waistband, fastened, with its front and back edges lined up. With an elastic waistband this should
+be left out: lying flat it is narrower than the body, and this version cannot say how far it
+stretches. A skirt is compared with the natural waist, so one made to sit lower gives in
+`intended_ease` the ease it has there.
 
 **`hip_width`.** On trousers and skirts, across at 20 cm below the top of the waistband. On low-rise
 trousers, if that line reaches the crotch, this should be left out: it would no longer cross the
-hips. On upper garments, across at the hem.
+hips. On a full skirt, gathered or cut in a circle, this should be left out: its hips are wide in
+every size. On upper garments, across at the hem.
 
 **`thigh_width`.** Trousers folded with the legs together, across from the crotch point,
 perpendicular to the leg fold.

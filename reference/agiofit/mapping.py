@@ -43,7 +43,9 @@ MAPPED_ZONES: frozenset[str] = frozenset(m.zone for m in ZONE_MAPPINGS)
 # The zones whose body measurement depends on the garment, by category. The waistband of a pair of
 # trousers sits where the person wears their trousers, for most people below the natural waist a
 # shirt is cut for, and judging a waistband against the natural waist credited it with ease it
-# does not have where it is worn. Every zone not listed here reads the body_key of its row above.
+# does not have where it is worn. A skirt is not listed: it is drafted from the natural waist, and
+# nothing in a Cut Profile tells the one made to sit lower. Every zone not listed here reads the
+# body_key of its row above.
 BODY_KEY_BY_CATEGORY: dict[tuple[str, str], str] = {
     ("trousers", "waist"): "trouser_waist_circumference",
     ("jeans", "waist"): "trouser_waist_circumference",
@@ -97,7 +99,7 @@ CRITICAL_ZONES: dict[str, tuple[str, ...]] = {
     "trousers": ("waist", "hip"),
     "jeans": ("waist", "hip"),
     "dresses": ("bust", "waist"),
-    "skirts": ("waist",),
+    "skirts": ("waist", "hip"),
     "footwear": ("foot_length", "foot_width"),
 }
 
@@ -114,6 +116,9 @@ DEFAULT_EASE: dict[tuple[str, str], tuple[float, float]] = {
     ("trousers", "waist"): (1.0, 4.0),
     ("trousers", "hip"): (4.0, 12.0),
     ("jeans", "waist"): (0.0, 3.0),
+    # Those of trousers. On the waist alone, a skirt that does not pass the hips was the size named.
+    ("skirts", "waist"): (1.0, 4.0),
+    ("skirts", "hip"): (4.0, 12.0),
 }
 
 GENERIC_EASE: dict[bool, tuple[float, float]] = {

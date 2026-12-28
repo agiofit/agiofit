@@ -24,6 +24,7 @@ body:
         - A suit jacket or a blazer
         - A pair of trousers
         - A pair of jeans
+        - A skirt
         - My body (Fit Profile builder)
     validations:
       required: true
