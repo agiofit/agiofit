@@ -4912,6 +4912,29 @@ def test_the_cli_writes_its_report_in_utf8_whatever_the_console(tmp_path, monkey
     assert report["cut_profile_id"] == "maglificio-città:camicia:2026"
 
 
+def test_the_order_a_garment_lists_its_sizes_in_changes_no_answer(mature):
+    """Two or three sizes can fall inside the bands and score the same. The first in the file used
+    to win, so a coat listed from the largest size was answered with the largest that fitted."""
+    mature["disclosure_defaults"]["never_share"] = []
+    mature["history"] = []
+    for path in sorted(EXAMPLES.glob("cut-*.json")):
+        given = load_cut_profile(path)
+        silent = {key: value for key, value in given.items() if key != "intended_ease"}
+        for garment in (given, silent):
+            sizes = garment["sizes"]
+            answer = _answer(mature, garment)
+            for listed in (sizes[::-1], sizes[1::2] + sizes[::2]):
+                assert _answer(mature, {**garment, "sizes": listed}) == answer, path.name
+
+
+def test_the_smaller_of_two_sizes_that_fit_alike_is_named():
+    """Listed from the largest, with 20, 12, 4 and -4 cm of ease in a band from 0 to 14."""
+    garment = _chest_only("tops", [60, 56, 52, 48], (0, 14))
+    size, _, _, alternatives = _answer(_chest(100, never=()), garment)
+    assert size == "2"
+    assert (alternatives[0]["size_label"], alternatives[0]["score"]) == ("1", 1.0)
+
+
 def test_the_ucp_extension_draft_agrees_with_itself_and_with_the_cut_profile():
     """extensions/ucp/check.py needs the UCP schemas and a tool this suite does not install. What
     can drift without them is checked here: the name, version and address the draft gives in three

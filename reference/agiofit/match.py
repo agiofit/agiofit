@@ -1223,6 +1223,29 @@ def _short_by_design(garment: dict) -> set[str]:
     return short
 
 
+def _best_first(sizes: list[_Candidate]) -> list[_Candidate]:
+    """The sizes by score, and the smaller first among those that score the same.
+
+    Every size inside the bands scores the same, and a band can hold two or three. The first the
+    garment listed used to win, so one garment had two answers, the smaller size or the larger,
+    depending on which end its maker began the list from. Smaller is told by the critical zones
+    first, a waist before an inseam, and only by zones judged in every size.
+    """
+    if not sizes:
+        return []
+    eases = [{x.zone: x for x in c.lines if x.ease_cm is not None} for c in sizes]
+    shared = set.intersection(*(set(e) for e in eases))
+
+    def room(ease: dict[str, ExplanationLine], critical: bool) -> float:
+        return round(sum(ease[z].ease_cm for z in shared if ease[z].critical == critical), 1)
+
+    order = sorted(
+        range(len(sizes)),
+        key=lambda i: (-sizes[i].score, room(eases[i], True), room(eases[i], False)),
+    )
+    return [sizes[i] for i in order]
+
+
 def _assess(ease: float, lo: float, hi: float, slack: float, give: float = 0.0) -> str:
     """The judgement of one zone. What the fabric gives counts on the tight side only."""
     if ease < lo - slack - give:
@@ -1503,7 +1526,7 @@ def recommend(
         score = 1.0 / (1.0 + penalty / weight_total)
         scored.append(_Candidate(score, label, lines, guessed, incomplete, size))
 
-    scored.sort(key=lambda c: -c.score)
+    scored = _best_first(scored)
     measured = scored
 
     # A history entry pointing at this very document is not evidence about a

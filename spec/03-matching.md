@@ -230,13 +230,17 @@ gives, is too tight, and at a critical zone it is ruled out where the garment sa
 gives.
 
 A size inside such a band is no better known. The band of a girth is 14 cm wide, about three
-sizes, so more than one can fall inside it, and the one nearest its middle is not the one the
-designer meant: a coat cut with 19 cm of ease at the chest, an ordinary coat, came out two sizes
-too small. The ceiling of a cold start therefore holds here in the same proportion as for
-measurements estimated from labels. An answer judged on generic bands alone claims at most 0.40,
-and one goes above it only through the zones judged on an ease the garment gives or its category
-has, critical zones weighing three times as much. A garment that gives an `intended_ease` for every
-zone compared is never held to it.
+sizes, so more than one can fall inside it, and the one named is not always the one the designer
+meant: a coat cut with 19 cm of ease at the chest, an ordinary coat, came out two sizes too small.
+The ceiling of a cold start therefore holds here in the same proportion as for measurements
+estimated from labels. An answer judged on generic bands alone claims at most 0.40, and one goes
+above it only through the zones judged on an ease the garment gives or its category has, critical
+zones weighing three times as much. A garment that gives an `intended_ease` for every zone compared
+is never held to it.
+
+Sizes inside every band score the same, whatever the band. The reference implementation names the
+smallest of them, and lists the others after it from the smaller to the larger. The order in which
+a garment lists its sizes says nothing about how they fit, and does not change the answer.
 
 The chest of outerwear has a guess of its own, 12 to 24 cm, under the same ceiling. Nine coats,
 parkas and down jackets whose makers publish both the garment and the chest it is cut for had from
