@@ -221,8 +221,8 @@ it costs a garment of one, and publishing fewer measurements does not make it ch
 
 Where the category has no default of its own for a zone either, the reference implementation falls
 back on a generic band, chosen for no garment in particular. It helps to tell two sizes apart, and
-it is a guess about how the garment is meant to fit, so it rules nothing out by itself: jeans with
-2 cm of ease at the hips are ordinary jeans, and the generic band of a girth starts at 6. A size
+it is a guess about how the garment is meant to fit, so it rules nothing out by itself: a dress with
+2 cm of ease at the hips is an ordinary dress, and the generic band of a girth starts at 6. A size
 outside such a band is named with no more confidence than a cold start may claim, `caveats` says
 why, and the zone is called snug or roomy, or short or long, and not too much of either. The
 exception needs no band: a garment smaller than the body, beyond the tolerances and what the fabric
@@ -250,6 +250,13 @@ can rule a size out: with a fabric that does not stretch, eight of the twenty we
 very person they are cut for when only one size was there to judge. A coat or a sweater says how
 much ease it is meant to have, or its answer stays a weak one.
 
+And so has the chest of tops, 0 to 8 cm. Eighteen T-shirts and tank tops had from 10 cm less than
+the body to 14 more, and the middle half of them from 1 to 10. The generic band named the right size
+one time in five, and mostly too large a one when it did not; this one does so one time in two. It
+is the guess of a knitted fabric. A top whose fabric is said not to stretch is a blouse before it is
+a T-shirt, cut with the ease of a shirt, and is judged on the generic band. One that says nothing of
+its fabric is taken for a T-shirt.
+
 A jacket has a band of its category, 4 to 16 cm at the chest. Nineteen jackets and blazers had from
 2 to 26 cm, and the middle half of them from 4 to 10. The band used to start at 10, and named the
 right size one time in seven; from 4 it does so in more than half the cases, and nine times in ten
@@ -261,6 +268,19 @@ the trousers were named right one time in four, and mostly too small when they w
 time in two. The skirts go from two times in three to three in four. The band stays under what most
 makers publish on purpose: their waist is often the natural one, and trousers are compared with the
 waist where the person wears them, which can be wider.
+
+Jeans stay close to trousers and start a centimetre lower, with 1 to 5 cm at the waist and 3 to 12
+at the hips. Of sixteen pairs, the rigid ones and those with little elastane had from 1 cm less than
+the waist they are sold for to 8 more, and from 2 to 8 at the hips. The waist used to go from 0 to
+3, and one pair in four was called too large for the very person it is cut for; the hips had no band
+but the generic one. Jeans meant to stretch over the body, with hips up to 10 cm narrower, are only
+judged right when they give their `intended_ease`.
+
+A shirt has 8 to 22 cm at the chest. Twelve of fifteen had from 10 to 18, for the middle of the
+size; the band used to start at 10, and at the upper end of a size it named the next one. Extra slim
+shirts have about 3 and are refused unless they give their `intended_ease`. The collar has 1 to
+2.5 cm, or 1 to 5 where `size_system` is `alpha`: a collar sold by its own number follows one neck,
+and that of a shirt sold S to XL closes every neck of its size. Five of those had from 3.5 to 5 cm.
 
 A sleeve or a leg that is short by design is not compared at all. Against a whole arm or a whole
 leg it could only come out too short, by the length its designer left off: shorts with an inseam of

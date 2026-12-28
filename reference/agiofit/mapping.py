@@ -105,7 +105,10 @@ CRITICAL_ZONES: dict[str, tuple[str, ...]] = {
 
 # Used only when the garment publishes no intended_ease for a zone.
 DEFAULT_EASE: dict[tuple[str, str], tuple[float, float]] = {
-    ("shirts", "chest"): (10.0, 22.0),
+    # Twelve of fifteen shirts whose makers publish the garment and the chest it is cut for had
+    # from 10 to 18 cm of ease. From 10, as it used to start, whoever stood at the upper end of a
+    # size was named the next one. Two extra slim shirts had 3, and only a garment can say that.
+    ("shirts", "chest"): (8.0, 22.0),
     ("shirts", "waist"): (10.0, 28.0),
     ("shirts", "shoulders"): (0.0, 2.0),
     ("shirts", "neck"): (1.0, 2.5),
@@ -121,7 +124,11 @@ DEFAULT_EASE: dict[tuple[str, str], tuple[float, float]] = {
     # are worn can be wider.
     ("trousers", "waist"): (2.0, 6.0),
     ("trousers", "hip"): (4.0, 12.0),
-    ("jeans", "waist"): (0.0, 3.0),
+    # Those of trousers, from a centimetre lower. Fourteen pairs of jeans had from -1 to 8 cm at the
+    # waist, and ten rigid or nearly rigid ones from 2 to 8 at the hips. The waist used to stop at
+    # 3, and one pair in four was called too large for the person it is cut for.
+    ("jeans", "waist"): (1.0, 5.0),
+    ("jeans", "hip"): (3.0, 12.0),
     # Those of trousers. On the waist alone, a skirt that does not pass the hips was the size named.
     ("skirts", "waist"): (2.0, 6.0),
     ("skirts", "hip"): (4.0, 12.0),
@@ -137,9 +144,24 @@ GENERIC_EASE: dict[bool, tuple[float, float]] = {
 # parkas and down jackets whose makers publish the garment and the chest it is cut for had from 10
 # to 34 cm of ease. Twenty sweaters and cardigans had from 1 to 22: no other band named their sizes
 # reliably better than this one, and as a band of the category it refused the close-fitting ones.
+# Eighteen T-shirts and tank tops had from -10 to 14, half of them from 1 to 10: on the generic
+# band most were named a size or two too large.
 GUESSED_EASE: dict[tuple[str, str], tuple[float, float]] = {
     ("knitwear", "chest"): (8.0, 24.0),
     ("outerwear", "chest"): (12.0, 24.0),
+    ("tops", "chest"): (0.0, 8.0),
+}
+
+# Categories whose guess is that of a knitted fabric, and is not used where the garment says that
+# its own does not stretch. A top is most often a T-shirt. One that does not stretch is a blouse,
+# with the ease of a shirt, and goes back to the generic band.
+KNITTED_GUESSES: frozenset[str] = frozenset({"tops"})
+
+# The band of a garment sold by letters, S to XL, where the letters change it. A collar sold by
+# its own size follows one neck; that of a shirt sold by letters serves the necks of a whole size
+# and closes the widest of them. Five such shirts had from 3.5 to 5 cm.
+LETTERED_EASE: dict[tuple[str, str], tuple[float, float]] = {
+    ("shirts", "neck"): (1.0, 5.0),
 }
 
 # How far a stated preference shifts the acceptable ease band, in cm, before the zone's own
@@ -218,7 +240,18 @@ def has_default_ease(category: str, zone: str) -> bool:
     return (category, zone) in DEFAULT_EASE
 
 
-def default_ease(category: str, zone: str, linear: bool) -> tuple[float, float]:
+def default_ease(
+    category: str, zone: str, linear: bool, *, rigid: bool = False, lettered: bool = False
+) -> tuple[float, float]:
+    """The band a zone is judged on when the garment gives none.
+
+    `rigid` is for a garment that says its fabric does not stretch, not for one that says nothing,
+    and `lettered` for one sold by letters, S to XL.
+    """
+    if lettered and (category, zone) in LETTERED_EASE:
+        return LETTERED_EASE[(category, zone)]
     if (category, zone) in DEFAULT_EASE:
         return DEFAULT_EASE[(category, zone)]
+    if rigid and category in KNITTED_GUESSES:
+        return GENERIC_EASE[linear]
     return GUESSED_EASE.get((category, zone), GENERIC_EASE[linear])

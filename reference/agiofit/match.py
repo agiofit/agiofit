@@ -1429,7 +1429,13 @@ def recommend(
                 lo = _cm(band["min"], band["unit"])
                 hi = _cm(band["max"], band["unit"])
             else:
-                lo, hi = default_ease(category, mapping.zone, mapping.linear)
+                lo, hi = default_ease(
+                    category,
+                    mapping.zone,
+                    mapping.linear,
+                    rigid=declares_stretch and not stretch,
+                    lettered=garment.get("size_system") == "alpha",
+                )
                 supposed_bands.add(mapping.zone)
             generic = band is None and not has_default_ease(category, mapping.zone)
 

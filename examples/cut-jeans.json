@@ -1,0 +1,76 @@
+{
+  "schema_version": "0.3.0",
+  "cut_profile_id": "sartoria-esempio:STRAIGHT-14OZ:2026",
+  "brand": "Sartoria Esempio",
+  "style_id": "STRAIGHT-14OZ",
+  "style_name": "Straight Rigid Jeans",
+  "category": "jeans",
+  "cut": "regular",
+  "size_system": "numeric_waist_inseam",
+  "measurement_method": "flat_laid",
+  "production_tolerance": { "value": 1.0, "unit": "cm" },
+  "fabric": {
+    "stretch_class": "none",
+    "composition": "100% cotton"
+  },
+  "intended_ease": {
+    "waist": { "min": 1, "max": 4, "unit": "cm" },
+    "hip": { "min": 4, "max": 8, "unit": "cm" },
+    "inseam": { "min": -1, "max": 2, "unit": "cm" }
+  },
+  "sizes": [
+    {
+      "size_label": "34/32",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "waist_width": { "value": 45, "unit": "cm" },
+        "hip_width": { "value": 50.5, "unit": "cm" },
+        "thigh_width": { "value": 30.5, "unit": "cm" },
+        "inseam": { "value": 81, "unit": "cm" },
+        "front_rise": { "value": 27.5, "unit": "cm" },
+        "hem_width": { "value": 20, "unit": "cm" }
+      }
+    },
+    {
+      "size_label": "36/32",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "waist_width": { "value": 47.5, "unit": "cm" },
+        "hip_width": { "value": 53, "unit": "cm" },
+        "thigh_width": { "value": 32, "unit": "cm" },
+        "inseam": { "value": 81, "unit": "cm" },
+        "front_rise": { "value": 28, "unit": "cm" },
+        "hem_width": { "value": 20.5, "unit": "cm" }
+      }
+    },
+    {
+      "size_label": "38/32",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "waist_width": { "value": 50, "unit": "cm" },
+        "hip_width": { "value": 55.5, "unit": "cm" },
+        "thigh_width": { "value": 33.5, "unit": "cm" },
+        "inseam": { "value": 81, "unit": "cm" },
+        "front_rise": { "value": 28.5, "unit": "cm" },
+        "hem_width": { "value": 21, "unit": "cm" }
+      }
+    },
+    {
+      "size_label": "40/32",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "waist_width": { "value": 52.5, "unit": "cm" },
+        "hip_width": { "value": 58, "unit": "cm" },
+        "thigh_width": { "value": 35, "unit": "cm" },
+        "inseam": { "value": 81, "unit": "cm" },
+        "front_rise": { "value": 29, "unit": "cm" },
+        "hem_width": { "value": 21.5, "unit": "cm" }
+      }
+    }
+  ],
+  "provenance": {
+    "published_by": "brand",
+    "verification_method": "measured on production sample, 3 units per size",
+    "published_at": "2026-02-01T00:00:00Z"
+  }
+}

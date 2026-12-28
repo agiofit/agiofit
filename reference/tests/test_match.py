@@ -96,7 +96,9 @@ def test_examples_validate_against_schemas():
     for name in ("profile-mature.json", "profile-cold-start.json"):
         profile = json.loads((EXAMPLES / name).read_text())
         jsonschema.validate(profile, profile_schema, format_checker=formats)
-    for name in ("cut-shirt.json", "cut-jacket.json", "cut-skirt.json", "cut-coat.json"):
+    names = [f"cut-{name}.json" for name in ("shirt", "tshirt", "jeans", "skirt", "jacket", "coat")]
+    assert sorted(names) == sorted(path.name for path in EXAMPLES.glob("cut-*.json"))
+    for name in names:
         garment = json.loads((EXAMPLES / name).read_text())
         jsonschema.validate(garment, cut_schema, format_checker=formats)
 
@@ -3810,6 +3812,89 @@ def test_a_close_jacket_or_sweater_is_not_refused_to_the_person_it_is_cut_for(ma
         assert recommend(mature, _close_at(category, "chest", -4)).recommended_size is None
 
 
+def test_the_example_tshirt_is_taken_for_one_unless_its_fabric_does_not_stretch(mature):
+    """Half of the T-shirts whose makers publish the garment and the chest it is cut for have from
+    1 to 10 cm of ease there. The generic band of a girth starts at 6, and the example with no ease
+    of its own came out a size too large. A top that does not stretch is a blouse, cut wider."""
+    import copy
+
+    tee = load_cut_profile(EXAMPLES / "cut-tshirt.json")
+    told = recommend(mature, tee, disclosure_level="explained")
+    assert told.recommended_size == "M" and told.confidence > 0.40
+    assert {(x.zone, x.critical, x.assessment) for x in told.explanation} == {
+        ("chest", True, "as_cut"), ("waist", False, "as_cut"),
+        ("hip", False, "as_cut"), ("shoulders", False, "as_cut"),
+    }
+
+    # Its own ease left out, the band is a guess: a better placed one, and no surer.
+    del tee["intended_ease"]
+    assert recommend(mature, tee).recommended_size == "M"
+    assert recommend(mature, tee).confidence <= 0.40
+    # Nothing said about the fabric, it is still a T-shirt before it is a blouse.
+    unsaid = copy.deepcopy(tee)
+    del unsaid["fabric"]
+    assert recommend(mature, unsaid).recommended_size == "M"
+    blouse = dict(copy.deepcopy(tee), fabric={"stretch_class": "none"})
+    assert recommend(mature, blouse).recommended_size == "L"
+
+
+def test_jeans_are_not_called_too_large_for_the_person_they_are_cut_for(mature):
+    """The waist of jeans was given from 0 to 3 cm of ease and their hips no band of their own.
+    One pair in four, among those whose makers publish both, was named only as the closest there
+    is for the very person it is cut for, and the hips held every answer down."""
+    jeans = load_cut_profile(EXAMPLES / "cut-jeans.json")
+    told = recommend(mature, jeans, disclosure_level="explained")
+    assert told.recommended_size == "36/32" and told.confidence > 0.40
+    lines = {line.zone: line.assessment for line in told.explanation}
+    assert lines == {"waist": "as_cut", "hip": "as_cut", "thigh": "unknown", "inseam": "as_cut"}
+    del jeans["intended_ease"]
+    assert recommend(mature, jeans).recommended_size == "36/32"
+
+    person = _measured(trouser_waist_circumference=80, hip_circumference=100)
+    for waist, hip in ((0, 5), (1, 3), (5, 2), (7, 4), (8, 8)):
+        pair = _close_at("jeans", "waist", 0)
+        pair["sizes"][0]["finished_measurements"] = {
+            "waist_width": {"value": (80 + waist) / 2, "unit": "cm"},
+            "hip_width": {"value": (100 + hip) / 2, "unit": "cm"},
+        }
+        report = recommend(person, pair, now=TODAY)
+        assert report.recommended_size == "one" and report.confidence > 0.40, (waist, hip)
+        assert "closest_size_only" not in _codes(report.caveats), (waist, hip)
+
+    # Rigid and narrower than the hips they have to pass, a pair does not close.
+    pair["sizes"][0]["finished_measurements"]["hip_width"]["value"] = 48
+    assert recommend(person, pair, now=TODAY).recommended_size is None
+
+
+def test_a_shirt_sold_by_letters_has_a_collar_for_a_whole_size(shirt):
+    """A collar sold by its own number follows one neck. The one of a shirt sold S to XL closes the
+    widest neck of the size and is looser on the others: five such shirts had from 3.5 to 5 cm for
+    the neck in the middle of theirs, and 17 of their 40 sizes were called too loose for it."""
+    del shirt["intended_ease"]
+    size = next(s for s in shirt["sizes"] if s["size_label"] == "41")
+    shirt["sizes"] = [size]
+    person = _measured(neck_circumference=37, chest_circumference=101, shoulder_width=46)
+
+    numbered = recommend(person, shirt, "explained", now=TODAY)
+    assert "closest_size_only" in _codes(numbered.caveats) and numbered.confidence <= 0.40
+    size["size_label"], shirt["size_system"] = "M", "alpha"
+    lettered = recommend(person, shirt, "explained", now=TODAY)
+    assert "closest_size_only" not in _codes(lettered.caveats) and lettered.confidence > 0.40
+    # Too tight is too tight whatever the label.
+    person["body"]["measurements"]["neck_circumference"]["value"] = 44
+    assert recommend(person, shirt, now=TODAY).recommended_size is None
+
+
+def test_a_shirt_with_eight_centimetres_at_the_chest_is_as_it_was_cut(shirt):
+    """The band of a shirt started at 10 cm of ease, and whoever stood at the upper end of a size
+    was named the next one: of a shirt meant to leave 10 to the middle of the size, they have 8."""
+    del shirt["intended_ease"]
+    person = _measured(chest_circumference=104, neck_circumference=39.5, shoulder_width=45.5)
+    report = recommend(person, shirt, "explained", now=TODAY)
+    assert report.recommended_size == "40"
+    assert {x.assessment for x in report.explanation if x.zone == "chest"} == {"as_cut"}
+
+
 def test_a_waistband_is_judged_on_the_ease_real_ones_are_cut_with():
     """Most trousers and skirts whose makers publish the waistband have 5 cm or more over the waist
     they are cut for, and their sizes are 5 cm apart. With a band of 1 to 4 the size below, with
@@ -4010,7 +4095,7 @@ def test_what_is_short_by_design_is_not_compared_with_a_whole_limb(mature, shirt
 
 def test_a_generic_ease_band_rules_no_size_out(mature):
     """Where neither the garment nor the category has an ease of its own, a girth is judged on a
-    generic 6 to 20 cm. A T-shirt with 2 cm at the chest and a pair of jeans with 2 at the hips,
+    generic 6 to 20 cm. A top with 2 cm at the chest and a pair of shorts with 2 at the hips,
     both ordinary, got no size at all, "too tight where it cannot be let out". What rests on that
     band alone is now a doubt: the size is named, no surer than a cold start, and the answer says
     why. A garment smaller than the body needs no band to be judged."""
@@ -4025,8 +4110,11 @@ def test_a_generic_ease_band_rules_no_size_out(mature):
             "confidence": 0.9, "observed_at": "2026-09-01T00:00:00Z",
         }
 
-    for category, zone in (("tops", "chest"), ("jeans", "hip")):
-        report = recommend(profile, _close_at(category, zone, 2), disclosure_level="explained")
+    def close(category, zone, ease, **fields):
+        return _close_at(category, zone, ease, critical_zones=[zone], **fields)
+
+    for category, zone in (("tops", "chest"), ("activewear", "hip")):
+        report = recommend(profile, close(category, zone, 2), disclosure_level="explained")
         assert report.recommended_size == "one", category
         assert report.confidence <= 0.40, category
         assert "outside_generic_ease" in _codes(report.caveats), category
@@ -4035,22 +4123,22 @@ def test_a_generic_ease_band_rules_no_size_out(mature):
         assert line.assessment == "snug", category
 
         # Inside the band nothing is in doubt, and nothing is surer: the band is a guess there too.
-        inside = recommend(profile, _close_at(category, zone, 10))
+        inside = recommend(profile, close(category, zone, 10))
         assert inside.confidence <= 0.40, category
         assert "outside_generic_ease" not in _codes(inside.caveats)
         assert "intended_ease_missing" in _codes(inside.caveats)
 
         # Declared, the same two centimetres are the ease the garment was meant to have.
         band = {zone: {"min": 0, "max": 3, "unit": "cm"}}
-        told = recommend(profile, _close_at(category, zone, 2, intended_ease=band))
+        told = recommend(profile, close(category, zone, 2, intended_ease=band))
         assert told.recommended_size == "one" and told.confidence > inside.confidence
 
         # Ten centimetres short of the body, a rigid garment does not close.
-        small = recommend(profile, _close_at(category, zone, -10))
+        small = recommend(profile, close(category, zone, -10))
         assert small.recommended_size is None, category
         assert "no_size_fits" in _codes(small.caveats)
         # Nobody said this one is rigid: it is named only as the closest there is.
-        unsaid = _close_at(category, zone, -10)
+        unsaid = close(category, zone, -10)
         del unsaid["fabric"]
         closest = recommend(profile, unsaid)
         assert closest.recommended_size == "one" and closest.confidence <= 0.40
