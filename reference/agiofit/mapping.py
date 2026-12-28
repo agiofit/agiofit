@@ -126,6 +126,14 @@ GENERIC_EASE: dict[bool, tuple[float, float]] = {
     True: (0.0, 3.0),    # linear
 }
 
+# A guess of its own for a zone the generic band is far from. Still a guess, so has_default_ease
+# says no to it: it rules no size out, and holds the confidence as the generic band does. Nine
+# coats, parkas and down jackets whose makers publish the garment and the chest it is cut for had
+# from 10 to 34 cm of ease, too far apart for any band to be more than that.
+GUESSED_EASE: dict[tuple[str, str], tuple[float, float]] = {
+    ("outerwear", "chest"): (12.0, 24.0),
+}
+
 # How far a stated preference shifts the acceptable ease band, in cm, before the zone's own
 # scale. Each zone takes it at its offset_scale, as it takes a learned offset: whole at the
 # chest, waist and hip, half at the thigh, a quarter on the lengths, a fifth at the collar.
@@ -205,4 +213,4 @@ def has_default_ease(category: str, zone: str) -> bool:
 def default_ease(category: str, zone: str, linear: bool) -> tuple[float, float]:
     if (category, zone) in DEFAULT_EASE:
         return DEFAULT_EASE[(category, zone)]
-    return GENERIC_EASE[linear]
+    return GUESSED_EASE.get((category, zone), GENERIC_EASE[linear])

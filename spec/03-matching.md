@@ -238,6 +238,13 @@ and one goes above it only through the zones judged on an ease the garment gives
 has, critical zones weighing three times as much. A garment that gives an `intended_ease` for every
 zone compared is never held to it.
 
+The chest of outerwear has a guess of its own, 12 to 24 cm, under the same ceiling. Nine coats,
+parkas and down jackets whose makers publish both the garment and the chest it is cut for had from
+10 to 34 cm of ease there, and the middle half of them from 11 to 23. No band names the right size
+for all of them: on their middle sizes the generic one was two or more sizes off one time in three,
+this one one time in eight. A coat says how much ease it is meant to have, or its answer stays a
+weak one.
+
 A sleeve or a leg that is short by design is not compared at all. Against a whole arm or a whole
 leg it could only come out too short, by the length its designer left off: shorts with an inseam of
 22 cm were too short by 59, and named only as the closest there was, for a person they fitted.

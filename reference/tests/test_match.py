@@ -96,7 +96,7 @@ def test_examples_validate_against_schemas():
     for name in ("profile-mature.json", "profile-cold-start.json"):
         profile = json.loads((EXAMPLES / name).read_text())
         jsonschema.validate(profile, profile_schema, format_checker=formats)
-    for name in ("cut-shirt.json", "cut-jacket.json", "cut-skirt.json"):
+    for name in ("cut-shirt.json", "cut-jacket.json", "cut-skirt.json", "cut-coat.json"):
         garment = json.loads((EXAMPLES / name).read_text())
         jsonschema.validate(garment, cut_schema, format_checker=formats)
 
@@ -3826,6 +3826,30 @@ def test_a_skirt_made_to_sit_low_is_judged_right_when_it_says_so():
     unsaid = recommend(even, skirt, "explained", now=TODAY)
     assert unsaid.confidence <= 0.40
     assert "closest_size_only" in _codes(unsaid.caveats)
+
+
+def test_the_example_coat_is_sure_only_of_the_ease_it_gives(mature):
+    """Coats are cut with anything from 10 to 34 cm of ease at the chest. The one that says how much
+    gets an answer like any other garment. The one that does not is judged on a guess, better placed
+    than the generic one and no surer: it names a size and rules none out."""
+    coat = load_cut_profile(EXAMPLES / "cut-coat.json")
+    told = recommend(mature, coat, disclosure_level="explained")
+    assert told.recommended_size == "50" and told.confidence > 0.40
+    lines = {line.zone: line for line in told.explanation}
+    assert set(lines) == {"chest", "shoulders", "sleeve_length"}
+    assert {line.assessment for line in lines.values()} == {"as_cut"}
+    named = {"code": "garment_measurements_not_used",
+             "measurements": ["back_length", "front_length"]}
+    assert named in told.to_json()["caveats"]
+
+    del coat["intended_ease"]
+    unsaid = recommend(mature, coat, disclosure_level="explained")
+    assert unsaid.recommended_size == "50" and unsaid.confidence <= 0.40
+
+    # A parka with 34 cm is a doubt, and not a reason to refuse it.
+    parka = recommend(mature, _close_at("outerwear", "chest", 34), disclosure_level="explained")
+    assert parka.recommended_size == "one" and parka.confidence <= 0.40
+    assert "outside_generic_ease" in _codes(parka.caveats)
 
 
 def test_a_generic_ease_band_makes_no_answer_sure(mature):

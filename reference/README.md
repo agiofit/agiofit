@@ -34,7 +34,7 @@ python -m agiofit.cli fit-profile.json shirts.cut-profile.json explained
 ```
 
 The second file is named after the kind of garment: `shirts`, `tops`, `knitwear`, `tailoring` (a suit
-jacket or a blazer), `trousers`, `jeans` or `skirts`.
+jacket or a blazer), `outerwear` (a coat or an outdoor jacket), `trousers`, `jeans` or `skirts`.
 
 ## Files not made with the builders
 

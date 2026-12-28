@@ -1,0 +1,72 @@
+{
+  "schema_version": "0.3.0",
+  "cut_profile_id": "sartoria-esempio:MELTON-SB:2026",
+  "brand": "Sartoria Esempio",
+  "style_id": "MELTON-SB",
+  "style_name": "Single-Breasted Melton Overcoat",
+  "category": "outerwear",
+  "cut": "regular",
+  "size_system": "IT",
+  "measurement_method": "flat_laid",
+  "production_tolerance": { "value": 1.0, "unit": "cm" },
+  "fabric": {
+    "stretch_class": "none",
+    "composition": "100% wool"
+  },
+  "intended_ease": {
+    "chest": { "min": 12, "max": 18, "unit": "cm" },
+    "shoulders": { "min": 0.5, "max": 3, "unit": "cm" },
+    "sleeve_length": { "min": 0, "max": 3, "unit": "cm" }
+  },
+  "sizes": [
+    {
+      "size_label": "48",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "chest_width": { "value": 55, "unit": "cm" },
+        "shoulder_width": { "value": 46.5, "unit": "cm" },
+        "sleeve_length": { "value": 63.5, "unit": "cm" },
+        "back_length": { "value": 101, "unit": "cm" },
+        "front_length": { "value": 104, "unit": "cm" }
+      }
+    },
+    {
+      "size_label": "50",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "chest_width": { "value": 57, "unit": "cm" },
+        "shoulder_width": { "value": 47.5, "unit": "cm" },
+        "sleeve_length": { "value": 64.5, "unit": "cm" },
+        "back_length": { "value": 102, "unit": "cm" },
+        "front_length": { "value": 105, "unit": "cm" }
+      }
+    },
+    {
+      "size_label": "52",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "chest_width": { "value": 59, "unit": "cm" },
+        "shoulder_width": { "value": 48.5, "unit": "cm" },
+        "sleeve_length": { "value": 65.5, "unit": "cm" },
+        "back_length": { "value": 103, "unit": "cm" },
+        "front_length": { "value": 106, "unit": "cm" }
+      }
+    },
+    {
+      "size_label": "54",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "chest_width": { "value": 61, "unit": "cm" },
+        "shoulder_width": { "value": 49.5, "unit": "cm" },
+        "sleeve_length": { "value": 66.5, "unit": "cm" },
+        "back_length": { "value": 104, "unit": "cm" },
+        "front_length": { "value": 107, "unit": "cm" }
+      }
+    }
+  ],
+  "provenance": {
+    "published_by": "brand",
+    "verification_method": "measured on production sample, 3 units per size",
+    "published_at": "2026-02-01T00:00:00Z"
+  }
+}
