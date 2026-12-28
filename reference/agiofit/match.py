@@ -36,6 +36,7 @@ from .mapping import (
     LENGTH_ZONES,
     PREFERENCE_SHIFT,
     RIGID_GIRTHS,
+    SHORT_BY_DESIGN_CM,
     STRETCH_CLASS_FRACTION,
     body_key,
     critical_zones,
@@ -1196,6 +1197,32 @@ def _incomplete_sizes(garment: dict, crit: set[str]) -> list[bool]:
     return [any(zones < other for other in held) for zones in held]
 
 
+def _short_by_design(garment: dict) -> set[str]:
+    """The zones where the garment stops short on purpose, and which are not compared.
+
+    A pair of shorts with an inseam of 22 cm, against a leg of 81, was too short by 59 and named
+    only as the closest there was, for a person it fitted. The longest of the sizes decides, so a
+    zone is compared for all of them or for none. This reads the garment alone, so it says nothing
+    about the person. A garment that gives an ease for the zone, or calls it critical, has said how
+    long it is meant to be there, and is taken at its word.
+    """
+    declared = garment.get("intended_ease") or {}
+    crit = critical_zones(garment.get("category", ""), garment)
+    short = set()
+    for mapping in ZONE_MAPPINGS:
+        limit = SHORT_BY_DESIGN_CM.get(mapping.zone)
+        if limit is None or mapping.zone in declared or mapping.zone in crit:
+            continue
+        lengths = [
+            _cm(measurement["value"], measurement["unit"])
+            for size in garment.get("sizes", [])
+            if (measurement := (size.get("finished_measurements") or {}).get(mapping.garment_key))
+        ]
+        if lengths and max(lengths) < limit:
+            short.add(mapping.zone)
+    return short
+
+
 def _assess(ease: float, lo: float, hi: float, slack: float, give: float = 0.0) -> str:
     """The judgement of one zone. What the fabric gives counts on the tight side only."""
     if ease < lo - slack - give:
@@ -1297,8 +1324,10 @@ def recommend(
 
     # A measurement this implementation has no mapping for is silently dropped
     # otherwise. Saying so is the difference between an answer that can be
-    # corrected and one that only looks complete.
-    known_keys = {m.garment_key for m in ZONE_MAPPINGS}
+    # corrected and one that only looks complete. A sleeve or a leg that is short by
+    # design is not compared either, and is named with them.
+    short_zones = _short_by_design(garment)
+    known_keys = {m.garment_key for m in ZONE_MAPPINGS if m.zone not in short_zones}
     unused_keys = sorted(
         {
             key
@@ -1332,6 +1361,8 @@ def recommend(
         weight_total = 0.0
 
         for mapping in ZONE_MAPPINGS:
+            if mapping.zone in short_zones:
+                continue
             gm = finished.get(mapping.garment_key)
             key = body_key(category, mapping.zone)
             bm = body.get(key)
@@ -1607,6 +1638,9 @@ def recommend(
             about(Notice("measurements_estimated"), "body")
         )
 
+    # intended_ease_missing, further down, is the caveat that goes with this one.
+    confidence = min(confidence, _generic_band_ceiling(best_lines, supposed_bands, category))
+
     # An answer is held to its own explanation. A size named while the explanation calls it too
     # tight or too loose somewhere used to come with the confidence of one that fits: for a
     # 120 cm chest the answer was a 42 at 0.80, a shirt with no ease left there. It is still
@@ -1845,19 +1879,48 @@ def _label_estimate_ceiling(body: dict, lines: list[ExplanationLine], category: 
     used that are not label estimates, critical zones weighing as much as they do when the
     size is chosen. Measurements the garment does not use are not counted, either way.
     """
-    total = estimated = 0.0
+    return _ceiling(
+        lines,
+        {
+            zone
+            for zone in MAPPED_ZONES
+            if (body.get(body_key(category, zone)) or {}).get("source")
+            == "estimated_from_size_labels"
+        },
+    )
+
+
+def _generic_band_ceiling(
+    lines: list[ExplanationLine], supposed_bands: set[str], category: str
+) -> float:
+    """How confident an answer may be, given which of its zones had only the generic ease band.
+
+    That band was chosen for no garment in particular. A size inside it used to be as sure as one
+    judged on a band of its category, and the band is about three sizes wide: a coat cut with 19
+    cm of ease at the chest, an ordinary coat, came out two sizes too small at 0.55. Being
+    inside a guess is no better evidence than being outside it, so the same ceiling holds as for
+    measurements estimated from labels, and in the same proportion: at 0.40 when nothing else was
+    behind the answer, and higher as more of it, critical zones counting triple, was judged on the
+    ease the garment gives or its category has.
+    """
+    return _ceiling(
+        lines, {zone for zone in supposed_bands if not has_default_ease(category, zone)}
+    )
+
+
+def _ceiling(lines: list[ExplanationLine], guesses: set[str]) -> float:
+    """The most an answer may claim when some of the zones it judged, these, rest on a guess."""
+    total = guessed = 0.0
     for line in lines:
         if line.assessment == "unknown":
             continue
         weight = CRITICAL_WEIGHT if line.critical else 1.0
         total += weight
-        measurement = body.get(body_key(category, line.zone)) or {}
-        if measurement.get("source") == "estimated_from_size_labels":
-            estimated += weight
-    if not total or not estimated:
+        if line.zone in guesses:
+            guessed += weight
+    if not total or not guessed:
         return 1.0
-    measured_share = (total - estimated) / total
-    return round(COLD_START_CEILING + (1.0 - COLD_START_CEILING) * measured_share, 3)
+    return round(COLD_START_CEILING + (1.0 - COLD_START_CEILING) * (total - guessed) / total, 3)
 
 
 def _confidence(
@@ -1950,8 +2013,9 @@ def _improvements(body: dict, profile: dict, garment: dict) -> list[Notice]:
         for size in garment.get("sizes", [])
         for key in (size.get("finished_measurements") or {})
     }
+    short = _short_by_design(garment)
     used = sorted(
-        (m for m in ZONE_MAPPINGS if m.garment_key in published),
+        (m for m in ZONE_MAPPINGS if m.garment_key in published and m.zone not in short),
         key=lambda m: (m.zone not in crit, body_key(category, m.zone)),
     )
     needed = [body_key(category, m.zone) for m in used]

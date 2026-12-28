@@ -199,8 +199,9 @@ kept, which are centimetres, not labels.
 Confidence is a producer's own estimate, not a probability. The reference implementation combines
 zone coverage, coverage of *critical* zones specifically, the quality of the measurement sources,
 the margin between the best size and the runner-up, and the volume of relevant history, under a
-ceiling when the measurements used were estimated from size labels (see *Cold start*), and under
-the same ceiling when the size it names does not fit somewhere (see below).
+ceiling when the measurements used were estimated from size labels (see *Cold start*), under the
+same ceiling when the zones compared had only a generic ease band, and under it again when the size
+it names does not fit somewhere (see below for both).
 
 Critical zone coverage counts every critical zone the consumer knows about, including the ones it
 could not reach: a zone with no mapping, and a zone whose measurement the garment never published,
@@ -227,6 +228,23 @@ why, and the zone is called snug or roomy, or short or long, and not too much of
 exception needs no band: a garment smaller than the body, beyond the tolerances and what the fabric
 gives, is too tight, and at a critical zone it is ruled out where the garment says how its fabric
 gives.
+
+A size inside such a band is no better known. The band of a girth is 14 cm wide, about three
+sizes, so more than one can fall inside it, and the one nearest its middle is not the one the
+designer meant: a coat cut with 19 cm of ease at the chest, an ordinary coat, came out two sizes
+too small. The ceiling of a cold start therefore holds here in the same proportion as for
+measurements estimated from labels. An answer judged on generic bands alone claims at most 0.40,
+and one goes above it only through the zones judged on an ease the garment gives or its category
+has, critical zones weighing three times as much. A garment that gives an `intended_ease` for every
+zone compared is never held to it.
+
+A sleeve or a leg that is short by design is not compared at all. Against a whole arm or a whole
+leg it could only come out too short, by the length its designer left off: shorts with an inseam of
+22 cm were too short by 59, and named only as the closest there was, for a person they fitted.
+The reference implementation leaves out a `sleeve_length` or an `inseam` that stays under 50 cm in
+every size, a limit chosen and not measured, and says so in `garment_measurements_not_used`. A
+garment that gives an `intended_ease` for the zone, or names it critical, has said how long it is
+meant to be there, and is compared as any other.
 
 The quality of the measurements is judged on the ones this garment uses, critical zones weighing
 three times as much, as they do when a size is chosen: a measurement no garment of this kind reads

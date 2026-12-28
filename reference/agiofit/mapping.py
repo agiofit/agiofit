@@ -56,6 +56,11 @@ RIGID_GIRTHS: frozenset[str] = frozenset({"neck"})
 # The lengths a hem shortens: too long there is not a reason against a size.
 HEMMED_ZONES: frozenset[str] = frozenset({"inseam"})
 
+# Below these, in centimetres, a sleeve or a leg is short by design: a T-shirt, a pair of shorts.
+# Compared with a whole arm or a whole leg it could only come out too short, by the length its
+# designer left off. Chosen, not measured, well under the long sleeve and the long leg of an adult.
+SHORT_BY_DESIGN_CM: dict[str, float] = {"sleeve_length": 50.0, "inseam": 50.0}
+
 # The zones that are lengths. Too little of one is short and too much is long, where any other zone
 # is tight or loose; the specification gives each kind its own words (spec/03-matching.md).
 LENGTH_ZONES: frozenset[str] = frozenset(

@@ -84,7 +84,9 @@ category turns a test red instead of going unnoticed.
 
 And a measurement estimated from size labels cannot make an answer look surer than a cold start
 would: above 0.40, confidence is earned only by the measurements used that are not label
-estimates, critical zones counting triple.
+estimates, critical zones counting triple. An ease band chosen for no garment in particular is held
+to the same rule: above 0.40, confidence is earned only by the zones judged on an ease the garment
+gives or its category has.
 
 The disclosure level is held to the same standard: a level this implementation does not recognise
 is refused rather than serialised, and when no level is requested the person's `default_level`
@@ -157,7 +159,12 @@ A size that leaves out a critical zone another size publishes is not a candidate
 already returned for this garment never is, with measurements or without.
 
 Where neither the garment nor the category has an ease of its own, a generic band compares the
-sizes and rules none out: outside it a size is named as a doubt, no surer than a cold start.
+sizes and rules none out: outside it a size is named as a doubt, no surer than a cold start, and
+inside it a size is no surer either.
+
+A sleeve or a leg under 50 cm in every size is short by design, a T-shirt or a pair of shorts, and
+is not compared with a whole arm or a whole leg, unless the garment gives an ease for it or calls it
+critical. The answer says it was left out.
 
 A preference the person declared at full strength is a constraint, not a strong taste: a size that
 breaks it is not recommended, and when every size does, none is.

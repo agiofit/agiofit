@@ -3390,8 +3390,10 @@ def test_a_zone_the_category_does_not_have_is_not_expected(mature, shirt):
     assert lines(coat) == {"chest": "as_cut", "shoulders": "unknown"}
     assert expected_zones("outerwear", coat) == {"chest", "shoulders"}
     assert expected_zones("outerwear", dict(coat, critical_zones=["hip"])) == {"hip"}
+    # Its chest says how it is meant to fit, or the generic band would hold both at one ceiling.
+    coat["intended_ease"] = {"chest": {"min": 10, "max": 30, "unit": "cm"}}
     lined = copy.deepcopy(coat)
-    lined["intended_ease"] = {"waist": {"min": 10, "max": 30, "unit": "cm"}}
+    lined["intended_ease"]["waist"] = {"min": 10, "max": 30, "unit": "cm"}
     assert lines(lined)["waist"] == "unknown"
     caveats = recommend(mature, lined).to_json()["caveats"]
     assert {"code": "zones_not_published", "zones": ["waist"]} in caveats
@@ -3751,6 +3753,95 @@ def _close_at(category, zone, ease, **fields):
     return garment
 
 
+def test_a_generic_ease_band_makes_no_answer_sure(mature):
+    """A coat cut with 19 cm of ease at the chest, an ordinary one, came out two sizes too small
+    at 0.55, because the small one fell inside a band chosen for no garment in particular. The
+    more of an answer rests on that band, critical zones counting triple, the lower its ceiling:
+    0.40 with nothing else behind it. An ease the garment gives, or its category has, lifts it."""
+    import copy
+
+    profile = copy.deepcopy(mature)
+    profile["preferences"], profile["history"] = [], []
+    measurements = profile["body"]["measurements"]
+    for measurement in measurements.values():
+        measurement.update(source="tape_measured", confidence=0.9)
+
+    def garment(category, **centimetres):
+        whole = _close_at(category, "chest", 0)
+        whole["sizes"][0]["finished_measurements"] = {
+            key: {"value": value, "unit": "cm"} for key, value in centimetres.items()
+        }
+        return whole
+
+    coat = garment("outerwear", chest_width=57, shoulder_width=47)
+    assert recommend(profile, coat).confidence == 0.40
+    band = {"chest": {"min": 8, "max": 20, "unit": "cm"}}
+    half = recommend(profile, dict(coat, intended_ease=band)).confidence
+    band = dict(band, shoulders={"min": 0, "max": 2, "unit": "cm"})
+    whole = recommend(profile, dict(coat, intended_ease=band)).confidence
+    assert 0.40 < half < whole
+
+    # The same two measurements on a blazer, whose category has a band for both.
+    assert recommend(profile, dict(coat, category="tailoring")).confidence > 0.40
+
+    # The generic band on a zone that is not critical holds an answer less than on one that is.
+    pair = garment("outerwear", chest_width=57, shoulder_width=47)
+    pair["intended_ease"] = {"chest": {"min": 8, "max": 20, "unit": "cm"}}
+    assert recommend(profile, dict(pair, critical_zones=["chest"])).confidence > half
+
+
+def test_what_is_short_by_design_is_not_compared_with_a_whole_limb(mature, shirt):
+    """Shorts with an inseam of 22 cm came out too short by 59, and a short-sleeved shirt too
+    short by 39: both were named only as the closest there was, for a person they fitted. Such a
+    length is left out and said to be, unless the garment says how long it is meant to be. A
+    trouser leg that is only too short still counts."""
+    import copy
+
+    def with_length(garment, key, *centimetres):
+        short = copy.deepcopy(garment)
+        for size, cm in zip(short["sizes"], centimetres * len(short["sizes"])):
+            size["finished_measurements"][key] = {"value": cm, "unit": "cm"}
+        return short
+
+    worn = _worn_low(mature)
+    for profile, garment, key, zone, asked in (
+        (worn, _jeans(), "inseam", "inseam", "inseam"),
+        (mature, shirt, "sleeve_length", "sleeve_length", "arm_length"),
+    ):
+        # The shirt gives an ease for its sleeve, and is then taken at its word.
+        garment = copy.deepcopy(garment)
+        garment.get("intended_ease", {}).pop(zone, None)
+
+        report = recommend(profile, with_length(garment, key, 22), disclosure_level="explained")
+        assert zone not in {line.zone for line in report.explanation}, zone
+        assert report.recommended_size is not None
+        assert "closest_size_only" not in _codes(report.caveats)
+        for caveat in report.to_json()["caveats"]:
+            assert zone not in caveat.get("zones", ()), caveat["code"]
+        named = {"code": "garment_measurements_not_used", "measurements": [key]}
+        assert named in report.to_json()["caveats"]
+
+        # Nor is the person asked for the arm or the leg that would not be read.
+        bare = copy.deepcopy(profile)
+        bare["body"]["measurements"].pop(asked, None)
+        for suggestion in recommend(bare, with_length(garment, key, 22)).improve_by:
+            assert asked not in suggestion.detail
+
+        # The longest size decides for all of them, and a full length is compared as it was.
+        assert zone in {
+            line.zone for line in recommend(profile, with_length(garment, key, 49, 52)).explanation
+        }
+        band = {zone: {"min": -60, "max": -30, "unit": "cm"}}
+        told = recommend(profile, with_length(dict(garment, intended_ease=band), key, 22))
+        assert zone in {line.zone for line in told.explanation}
+        named_critical = dict(garment, critical_zones=[zone])
+        told = recommend(profile, with_length(named_critical, key, 22))
+        assert zone in {line.zone for line in told.explanation}
+
+    cropped = recommend(worn, with_length(_jeans(), "inseam", 60))
+    assert "closest_size_only" in _codes(cropped.caveats)
+
+
 def test_a_generic_ease_band_rules_no_size_out(mature):
     """Where neither the garment nor the category has an ease of its own, a girth is judged on a
     generic 6 to 20 cm. A skirt with 2 cm at the waist, a T-shirt with 2 at the chest and a pair
@@ -3778,10 +3869,11 @@ def test_a_generic_ease_band_rules_no_size_out(mature):
         (line,) = [l for l in report.explanation if l.zone == zone]
         assert line.assessment == "snug", category
 
-        # Inside the band it is as it was, and sure of more.
+        # Inside the band nothing is in doubt, and nothing is surer: the band is a guess there too.
         inside = recommend(profile, _close_at(category, zone, 10))
-        assert inside.confidence > report.confidence
+        assert inside.confidence <= 0.40, category
         assert "outside_generic_ease" not in _codes(inside.caveats)
+        assert "intended_ease_missing" in _codes(inside.caveats)
 
         # Declared, the same two centimetres are the ease the garment was meant to have.
         band = {zone: {"min": 0, "max": 3, "unit": "cm"}}
