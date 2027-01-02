@@ -12,6 +12,12 @@ a flat-laid chest width of 56 cm against a body chest of 100 cm concludes the ga
 small. This is the single most common failure mode in the field, so the field is required and has
 no default.
 
+**`category`.** It decides which defaults a consumer falls back on when the garment gives no ease of
+its own, and which body measurement a zone is compared with. Three garments are easy to put in the
+wrong one. A sweatshirt or a hoodie is `knitwear`, with sweaters and cardigans: it is cut from
+jersey like a T-shirt, and worn with the room of a sweater. A polo shirt is `tops`, with T-shirts.
+Shorts are `trousers`, or `jeans` when they are made of denim.
+
 **`provenance.published_by`.** A profile measured by the brand on a production sample, one typed in
 by a marketplace seller, and one crowdsourced by a community are all legitimate and all different.
 This specification assigns them no weight (see Provenance below), and consumers SHOULD surface

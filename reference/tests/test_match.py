@@ -96,7 +96,8 @@ def test_examples_validate_against_schemas():
     for name in ("profile-mature.json", "profile-cold-start.json"):
         profile = json.loads((EXAMPLES / name).read_text())
         jsonschema.validate(profile, profile_schema, format_checker=formats)
-    names = [f"cut-{name}.json" for name in ("shirt", "tshirt", "jeans", "skirt", "jacket", "coat")]
+    shown = ("shirt", "tshirt", "sweatshirt", "jeans", "skirt", "jacket", "coat")
+    names = [f"cut-{name}.json" for name in shown]
     assert sorted(names) == sorted(path.name for path in EXAMPLES.glob("cut-*.json"))
     for name in names:
         garment = json.loads((EXAMPLES / name).read_text())
@@ -3836,6 +3837,25 @@ def test_the_example_tshirt_is_taken_for_one_unless_its_fabric_does_not_stretch(
     assert recommend(mature, unsaid).recommended_size == "M"
     blouse = dict(copy.deepcopy(tee), fabric={"stretch_class": "none"})
     assert recommend(mature, blouse).recommended_size == "L"
+
+
+def test_the_example_sweatshirt_is_judged_as_a_sweater_and_not_as_a_tshirt(mature):
+    """Half of the sweatshirts whose makers publish the garment and the chest it is cut for have from
+    9 to 21 cm of ease there, and T-shirts from 1 to 10. Filed with T-shirts, the one that does not
+    say its own comes out a size too small."""
+    hoodie = load_cut_profile(EXAMPLES / "cut-sweatshirt.json")
+    assert hoodie["category"] == "knitwear"
+    told = recommend(mature, hoodie, disclosure_level="explained")
+    assert told.recommended_size == "M" and told.confidence > 0.40
+    assert {line.zone: line.assessment for line in told.explanation} == {
+        "chest": "as_cut", "waist": "as_cut", "shoulders": "as_cut", "sleeve_length": "as_cut",
+    }
+
+    del hoodie["intended_ease"]
+    unsaid = recommend(mature, hoodie)
+    assert unsaid.recommended_size == "M" and unsaid.confidence <= 0.40
+    hoodie["category"] = "tops"
+    assert recommend(mature, hoodie).recommended_size == "S"
 
 
 def test_jeans_are_not_called_too_large_for_the_person_they_are_cut_for(mature):

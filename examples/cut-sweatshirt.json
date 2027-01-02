@@ -1,0 +1,78 @@
+{
+  "schema_version": "0.3.0",
+  "cut_profile_id": "sartoria-esempio:HOOD-FLEECE:2026",
+  "brand": "Sartoria Esempio",
+  "style_id": "HOOD-FLEECE",
+  "style_name": "Fleece Hoodie",
+  "category": "knitwear",
+  "cut": "regular",
+  "size_system": "alpha",
+  "measurement_method": "flat_laid",
+  "production_tolerance": { "value": 1.0, "unit": "cm" },
+  "fabric": {
+    "stretch_class": "low",
+    "recovery": "moderate",
+    "composition": "80% cotton, 20% polyester"
+  },
+  "intended_ease": {
+    "chest": { "min": 11, "max": 18, "unit": "cm" },
+    "waist": { "min": 20, "max": 30, "unit": "cm" },
+    "shoulders": { "min": 1, "max": 4, "unit": "cm" },
+    "sleeve_length": { "min": -1, "max": 3, "unit": "cm" }
+  },
+  "sizes": [
+    {
+      "size_label": "S",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "chest_width": { "value": 54, "unit": "cm" },
+        "shoulder_width": { "value": 46.5, "unit": "cm" },
+        "waist_width": { "value": 52, "unit": "cm" },
+        "sleeve_length": { "value": 63.5, "unit": "cm" },
+        "back_length": { "value": 67, "unit": "cm" },
+        "front_length": { "value": 70, "unit": "cm" }
+      }
+    },
+    {
+      "size_label": "M",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "chest_width": { "value": 57, "unit": "cm" },
+        "shoulder_width": { "value": 48, "unit": "cm" },
+        "waist_width": { "value": 55, "unit": "cm" },
+        "sleeve_length": { "value": 64.5, "unit": "cm" },
+        "back_length": { "value": 69, "unit": "cm" },
+        "front_length": { "value": 72, "unit": "cm" }
+      }
+    },
+    {
+      "size_label": "L",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "chest_width": { "value": 60, "unit": "cm" },
+        "shoulder_width": { "value": 49.5, "unit": "cm" },
+        "waist_width": { "value": 58, "unit": "cm" },
+        "sleeve_length": { "value": 65.5, "unit": "cm" },
+        "back_length": { "value": 71, "unit": "cm" },
+        "front_length": { "value": 74, "unit": "cm" }
+      }
+    },
+    {
+      "size_label": "XL",
+      "availability": "in_stock",
+      "finished_measurements": {
+        "chest_width": { "value": 63, "unit": "cm" },
+        "shoulder_width": { "value": 51, "unit": "cm" },
+        "waist_width": { "value": 61, "unit": "cm" },
+        "sleeve_length": { "value": 66.5, "unit": "cm" },
+        "back_length": { "value": 73, "unit": "cm" },
+        "front_length": { "value": 76, "unit": "cm" }
+      }
+    }
+  ],
+  "provenance": {
+    "published_by": "brand",
+    "verification_method": "measured on production sample, 3 units per size",
+    "published_at": "2026-02-01T00:00:00Z"
+  }
+}

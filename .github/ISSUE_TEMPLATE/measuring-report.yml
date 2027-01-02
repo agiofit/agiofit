@@ -19,11 +19,11 @@ body:
       label: What did you measure
       options:
         - A shirt
-        - A T-shirt
-        - A sweater or a cardigan
+        - A T-shirt or a polo shirt
+        - A sweater, a cardigan or a sweatshirt
         - A suit jacket or a blazer
         - A coat or an outdoor jacket
-        - A pair of trousers
+        - A pair of trousers or shorts
         - A pair of jeans
         - A skirt
         - My body (Fit Profile builder)

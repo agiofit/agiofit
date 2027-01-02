@@ -254,12 +254,18 @@ can rule a size out: with a fabric that does not stretch, eight of the twenty we
 very person they are cut for when only one size was there to judge. A coat or a sweater says how
 much ease it is meant to have, or its answer stays a weak one.
 
+A sweatshirt is judged with them, not with T-shirts. Twenty-two sweatshirts and hoodies had from 2.5
+to 28 cm at the chest, and the middle half of them from 9 to 21. On this guess they are named right
+45 times in 100. On that of T-shirts they would be 10 times in 100, and too small nearly all the
+others.
+
 And so has the chest of tops, 0 to 8 cm. Eighteen T-shirts and tank tops had from 10 cm less than
 the body to 14 more, and the middle half of them from 1 to 10. The generic band named the right size
 one time in five, and mostly too large a one when it did not; this one does so one time in two. It
 is the guess of a knitted fabric. A top whose fabric is said not to stretch is a blouse before it is
 a T-shirt, cut with the ease of a shirt, and is judged on the generic band. One that says nothing of
-its fabric is taken for a T-shirt.
+its fabric is taken for a T-shirt. Seven polo shirts had from 2.5 to 10.5 cm, and this guess names
+them right one time in two as well.
 
 A jacket has a band of its category, 4 to 16 cm at the chest. Nineteen jackets and blazers had from
 2 to 26 cm, and the middle half of them from 4 to 10. The band used to start at 10, and named the
